@@ -18,12 +18,20 @@ This principle keeps cognitive load low in the early phase and directs pronuncia
 |---|---|---|---|
 | ļ ķ ģ ņ | palatalization | *ļoti* "very" / *lācis* "bear" (the L/Ļ contrast) | **[slice]** |
 | ie | diphthong | *lieta* "thing" / *lēta* "cheap" (the ie/ē contrast) | **[slice]** |
-| ā ē ī ū (vs. short) | vowel_length | *pile* "hair" (short i) / *pīle* "duck" (long ī) | *(next batch)* |
-| dz dž | affricate | — | *(next batch)* |
+| ā ē ī ū (vs. short) | vowel_length | *pile* "drop" (short i) / *pīle* "duck" (long ī); also *sāls/sals*, *kazas/kāzas* | **[batch 2 — drafted]** |
+| dz dž | affricate | *džezs* "jazz" / *dzert* "to drink"; *dzintars* "amber" / *džinsi* "jeans" | **[batch 2 — drafted]** |
 
 ---
 
-**Note on affricate row:** The `dz`/`dž` minimal pair is pending native (Elizabete) QA and will be added in the next batch.
+**Note on batch 2 (2026-07-27, founder ask 03fcb99d):** Five pairs generated via
+`content-pipeline/tts-drills.mjs` (same ElevenLabs voice/settings as the main corpus) and seeded
+into `minimal_pairs` as **`qa_status='draft'`** — invisible in-app until the ear-check
+(`content-pipeline/out-drills/review.html`) passes and rows are flipped to `native_ok`
+(Elizabete gate). Because `dž` occurs only in loanwords, Latvian has no strict `dz`/`dž`
+minimal pair — the affricate rows are contrast pairs (different words, contrasting onsets),
+same as the golden *lācis/ļoti*. Note when flipping live: `ensureDrillsSeeded` only seeds
+accounts with ZERO pair rows, so existing accounts need a one-off `review_state` backfill for
+the new pair ids.
 
 ---
 

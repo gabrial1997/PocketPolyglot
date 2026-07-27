@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>PocketPolyglot — drill batch 2 ear-check</title>
+<style>
+  body{font:15px/1.45 system-ui;margin:24px;max-width:1100px}
+  h1{font-size:20px} .sub{color:#666;margin-bottom:18px}
+  table{border-collapse:collapse;width:100%} td{border:1px solid #ddd;padding:10px;vertical-align:top}
+  .meta{background:#fafafa;width:130px} .w{font-size:19px;font-weight:600} .g{color:#666;font-size:13px;margin-bottom:6px}
+  .qa{color:#997700;font-size:12px;margin-top:4px} .lbl{color:#999;font-size:11px;margin-top:2px}
+  audio{width:200px}
+</style>
+<h1>Drill batch 2 — vowel length + dz/dž (ear-check for Elizabete)</h1>
+<div class="sub">For each row: does every clip say its word clearly and natively? The stimulus clip is what
+learners hear in the drill; A/B are the two answer buttons. Rows stay <b>draft</b> (invisible in-app)
+until approved. Serve this folder (e.g. <code>npx serve content-pipeline/out-drills</code>) so the audio loads.</div>
+<table><tr><td class="meta"><b>vowel_length</b><br>stimulus says: <b>pīle</b></td>
+      <td><div class="w">pīle</div><div class="g"></div>
+        <audio controls preload="none" src="drill-pile.wav"></audio><div class="qa">Whisper: “Pīle!” (exact)</div><div class="lbl">stimulus (played in the drill)</div></td>
+      <td><div class="w">pile</div><div class="g">drop (of liquid)</div>
+        <audio controls preload="none" src="drill-pile-a.wav"></audio><div class="qa">Whisper: “pile.” (exact)</div><div class="lbl">option A</div></td>
+      <td><div class="w">pīle</div><div class="g">duck</div>
+        <audio controls preload="none" src="drill-pile-b.wav"></audio><div class="qa">Whisper: “Pīle!” (exact)</div><div class="lbl">option B</div></td></tr>
+<tr><td class="meta"><b>vowel_length</b><br>stimulus says: <b>sāls</b></td>
+      <td><div class="w">sāls</div><div class="g"></div>
+        <audio controls preload="none" src="drill-sals.wav"></audio><div class="qa">Whisper: “SAUS!” (sim 0.75)</div><div class="lbl">stimulus (played in the drill)</div></td>
+      <td><div class="w">sāls</div><div class="g">salt</div>
+        <audio controls preload="none" src="drill-sals-a.wav"></audio><div class="qa">Whisper: “SAULS!” (sim 0.8)</div><div class="lbl">option A</div></td>
+      <td><div class="w">sals</div><div class="g">frost</div>
+        <audio controls preload="none" src="drill-sals-b.wav"></audio><div class="qa">Whisper: “sāls.” (exact)</div><div class="lbl">option B</div></td></tr>
+<tr><td class="meta"><b>vowel_length</b><br>stimulus says: <b>kāzas</b></td>
+      <td><div class="w">kāzas</div><div class="g"></div>
+        <audio controls preload="none" src="drill-kazas.wav"></audio><div class="qa">Whisper: “Kāzes.” (sim 0.8)</div><div class="lbl">stimulus (played in the drill)</div></td>
+      <td><div class="w">kazas</div><div class="g">goats</div>
+        <audio controls preload="none" src="drill-kazas-a.wav"></audio><div class="qa">Whisper: “Kasas.” (sim 0.8)</div><div class="lbl">option A</div></td>
+      <td><div class="w">kāzas</div><div class="g">wedding</div>
+        <audio controls preload="none" src="drill-kazas-b.wav"></audio><div class="qa">Whisper: “Kāzes.” (sim 0.8)</div><div class="lbl">option B</div></td></tr>
+<tr><td class="meta"><b>affricate</b><br>stimulus says: <b>džezs</b></td>
+      <td><div class="w">džezs</div><div class="g"></div>
+        <audio controls preload="none" src="drill-dzezs.wav"></audio><div class="qa">Whisper: “Džess!” (sim 0.8)</div><div class="lbl">stimulus (played in the drill)</div></td>
+      <td><div class="w">džezs</div><div class="g">jazz</div>
+        <audio controls preload="none" src="drill-dzezs-a.wav"></audio><div class="qa">Whisper: “Džez!” (sim 0.8)</div><div class="lbl">option A</div></td>
+      <td><div class="w">dzert</div><div class="g">to drink</div>
+        <audio controls preload="none" src="drill-dzezs-b.wav"></audio><div class="qa">Whisper: “DZIRT” (sim 0.8)</div><div class="lbl">option B</div></td></tr>
+<tr><td class="meta"><b>affricate</b><br>stimulus says: <b>džinsi</b></td>
+      <td><div class="w">džinsi</div><div class="g"></div>
+        <audio controls preload="none" src="drill-dzinsi.wav"></audio><div class="qa">Whisper: “Džinsī.” (exact)</div><div class="lbl">stimulus (played in the drill)</div></td>
+      <td><div class="w">dzintars</div><div class="g">amber</div>
+        <audio controls preload="none" src="drill-dzinsi-a.wav"></audio><div class="qa">Whisper: “Zintārs.” (sim 0.875)</div><div class="lbl">option A</div></td>
+      <td><div class="w">džinsi</div><div class="g">jeans</div>
+        <audio controls preload="none" src="drill-dzinsi-b.wav"></audio><div class="qa">Whisper: “Džinsī.” (exact)</div><div class="lbl">option B</div></td></tr></table>
