@@ -1,0 +1,125 @@
+{
+  "generatedAt": "2026-07-27T15:24:57.756Z",
+  "results": [
+    {
+      "file": "drill-pile.wav",
+      "target": "pīle",
+      "transcript": "Pīle!",
+      "similarity": 1,
+      "exact": true,
+      "flagged": false
+    },
+    {
+      "file": "drill-pile-a.wav",
+      "target": "pile",
+      "transcript": "pile.",
+      "similarity": 1,
+      "exact": true,
+      "flagged": false
+    },
+    {
+      "file": "drill-pile-b.wav",
+      "target": "pīle",
+      "transcript": "Pīle!",
+      "similarity": 1,
+      "exact": true,
+      "flagged": false
+    },
+    {
+      "file": "drill-sals.wav",
+      "target": "sāls",
+      "transcript": "SAUS!",
+      "similarity": 0.75,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-sals-a.wav",
+      "target": "sāls",
+      "transcript": "SAULS!",
+      "similarity": 0.8,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-sals-b.wav",
+      "target": "sals",
+      "transcript": "sāls.",
+      "similarity": 1,
+      "exact": true,
+      "flagged": false
+    },
+    {
+      "file": "drill-kazas.wav",
+      "target": "kāzas",
+      "transcript": "Kāzes.",
+      "similarity": 0.8,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-kazas-a.wav",
+      "target": "kazas",
+      "transcript": "Kasas.",
+      "similarity": 0.8,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-kazas-b.wav",
+      "target": "kāzas",
+      "transcript": "Kāzes.",
+      "similarity": 0.8,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-dzezs.wav",
+      "target": "džezs",
+      "transcript": "Džess!",
+      "similarity": 0.8,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-dzezs-a.wav",
+      "target": "džezs",
+      "transcript": "Džez!",
+      "similarity": 0.8,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-dzezs-b.wav",
+      "target": "dzert",
+      "transcript": "DZIRT",
+      "similarity": 0.8,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-dzinsi.wav",
+      "target": "džinsi",
+      "transcript": "Džinsī.",
+      "similarity": 1,
+      "exact": true,
+      "flagged": false
+    },
+    {
+      "file": "drill-dzinsi-a.wav",
+      "target": "dzintars",
+      "transcript": "Zintārs.",
+      "similarity": 0.875,
+      "exact": false,
+      "flagged": true
+    },
+    {
+      "file": "drill-dzinsi-b.wav",
+      "target": "džinsi",
+      "transcript": "Džinsī.",
+      "similarity": 1,
+      "exact": true,
+      "flagged": false
+    }
+  ]
+}
