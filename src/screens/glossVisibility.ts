@@ -6,7 +6,10 @@
  *
  * Modes (from ReviewItem.translationVisibility, derived by computeRung in Module C2):
  *   'auto'      — recognition scaffolding; gloss is always visible.
- *   'hint'      — recall; gloss is hidden until the learner misses (wrong pick / Again).
+ *   'hint'      — recall; gloss is hidden until the learner misses (wrong pick / Again) OR
+ *                 explicitly taps "Show meaning". Cards render the reveal pill whenever the
+ *                 gloss is hidden, so hint MUST honor the tap — ignoring it made the pill a
+ *                 dead button (founder bug 8a191f4e).
  *   'on-demand' — production; gloss is hidden until the learner explicitly taps "Show meaning".
  */
 export function shouldShowGloss(
@@ -15,7 +18,7 @@ export function shouldShowGloss(
   tappedReveal: boolean,
 ): boolean {
   if (mode === 'auto') return true;
-  if (mode === 'hint') return missed;
+  if (mode === 'hint') return missed || tappedReveal;
   // on-demand
   return tappedReveal;
 }

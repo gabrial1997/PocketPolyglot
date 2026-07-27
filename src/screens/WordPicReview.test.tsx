@@ -239,6 +239,16 @@ describe('WordPicReview', () => {
     expect(u.getByText('Show meaning')).toBeTruthy();
   });
 
+  it("hint mode: the speak stage's Show meaning tap reveals the gloss (same dead-button class as founder bug 8a191f4e)", () => {
+    const u = renderCard({ translationVisibility: 'hint' });
+    fireEvent.press(u.getByText('māja')); // clean first-try pick
+    advanceConfirm();
+    expect(u.queryByText(/house/)).toBeNull();
+    fireEvent.press(u.getByText('Show meaning'));
+    expect(u.queryByText(/house/)).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
+  });
+
   it("hint mode: gloss revealed on speak stage after a miss on choose (wrong-answer rule preserved)", () => {
     const u = renderCard({ translationVisibility: 'hint' });
     // Miss first.
