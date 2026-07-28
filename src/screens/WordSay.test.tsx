@@ -189,8 +189,9 @@ describe('WordSay', () => {
   // WordSay: item.gloss is the CUE on the choose stage (English meaning → pick the Latvian word).
   // The cue is the card's only stimulus, so the CHOOSE stage always shows it — hiding it left the
   // learner with nothing to base an answer on. Gating applies to the SPEAK stage only, where the
-  // gloss is supplementary (the target word is the hero): auto = shown; hint/on-demand = behind a
-  // working "Show meaning" tap (a miss also reveals it in hint mode).
+  // gloss is supplementary (the target word is the hero): auto = shown; on-demand = shown too
+  // (the cue already revealed the meaning on this card — no re-hide; founder decision 2026-07-28);
+  // hint = behind a working "Show meaning" tap, with a miss auto-revealing it.
 
   it("auto mode: gloss cue is shown immediately on choose stage", () => {
     const u = renderCard({ translationVisibility: 'auto' });
@@ -227,14 +228,13 @@ describe('WordSay', () => {
     expect(u.getByText('Not quite — give it another try.')).toBeTruthy();
   });
 
-  it("on-demand mode: the speak stage gates the gloss behind a working Show meaning tap", () => {
+  it('on-demand mode: the speak stage keeps the meaning visible — the choose-stage cue already showed it, no re-hide', () => {
     const u = renderCard({ translationVisibility: 'on-demand' });
     fireEvent.press(u.getByText('māja'));
     advanceConfirm(); // choose -> speak
     expect(u.getByText('Now say it')).toBeTruthy();
-    // The choose-stage cue does not linger; the speak stage hides the gloss behind the tap.
-    expect(u.queryByText('house')).toBeNull();
-    fireEvent.press(u.getByText('Show meaning'));
+    // On word/say the gloss IS the choose-stage cue, so on-demand mode does not hide it again
+    // behind a tap on the same card (founder decision 2026-07-28, review finding 4).
     expect(u.getByText('house')).toBeTruthy();
     expect(u.queryByText('Show meaning')).toBeNull();
   });

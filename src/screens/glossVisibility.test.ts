@@ -52,4 +52,20 @@ describe('shouldShowGloss', () => {
       expect(shouldShowGloss('on-demand', true, true)).toBe(true);
     });
   });
+
+  // glossWasCue — the gloss was ALREADY shown on this card as the stimulus (word/say's choose
+  // stage). Once shown, on-demand mode does not hide it again behind a tap on the same card
+  // (founder decision 2026-07-28, review finding 4). Hint mode's contract is unchanged: the
+  // speak-stage gloss still waits for a miss or an explicit tap.
+  describe('glossWasCue (no re-hide on the same card)', () => {
+    it('on-demand: shows with no tap and no miss when the gloss was the cue', () => {
+      expect(shouldShowGloss('on-demand', false, false, true)).toBe(true);
+    });
+    it('hint: unchanged — still hides before a miss/tap even when the gloss was the cue', () => {
+      expect(shouldShowGloss('hint', false, false, true)).toBe(false);
+    });
+    it('defaults to false: omitting it keeps the plain on-demand tap gate', () => {
+      expect(shouldShowGloss('on-demand', false, false)).toBe(false);
+    });
+  });
 });

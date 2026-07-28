@@ -30,7 +30,9 @@ export function WordSay(props: Props): React.JSX.Element {
   // to base an answer on (founder bug 7022d55b).
   const [tappedReveal, setTappedReveal] = useState(false);
   const mode = item.translationVisibility ?? 'auto';
-  const showGlossOnSpeak = shouldShowGloss(mode, m.missed, tappedReveal);
+  // glossWasCue=true: on this card the gloss IS the choose-stage stimulus, so on-demand mode
+  // keeps it visible on the speak stage — no re-hide on the same card (review finding 4).
+  const showGlossOnSpeak = shouldShowGloss(mode, m.missed, tappedReveal, true);
   // Audio is a non-blocking backfill overlay: when the item has no envelope we hide the play orb
   // + waveform + speed chip (and the "Native" compare row) — never a silent orb (hasAudio
   // semantics per ReviewItem — `!!item.audio?.envelope`, same guard as WordPicReview).
@@ -87,8 +89,9 @@ export function WordSay(props: Props): React.JSX.Element {
         <>
           <CardBody>
             {/* Here the gloss is supplementary (the target word is the hero). hint = a miss on
-                choose auto-reveals it, otherwise it sits behind the reveal tap; on-demand = tap
-                only (mirrors WordPicReview's speak stage). */}
+                choose auto-reveals it, otherwise it sits behind the reveal tap. on-demand = shown:
+                the choose-stage cue already revealed the meaning on this card, so it is not hidden
+                again behind a tap (glossWasCue — founder decision 2026-07-28). */}
             {showGlossOnSpeak ? (
               <Text style={[styles.cueSmall, { color: T.sub }]}>{item.gloss}</Text>
             ) : (
