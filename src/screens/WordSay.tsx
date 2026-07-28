@@ -5,10 +5,10 @@
 // LOCKED wrong-answer rule lives in useLoopStage (no advance / redden chosen / never reveal / remember).
 // Visual: matches mockup word/say (gloss cue + word list -> say it -> native/you compare).
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Screen, PlayOrb, MicOrb, ChoiceButton, CtaButton, SpeedChip, TryAgainNote, LiveWaveform, usePlayClip, FRAME_MS, StageFade, type Speed } from '../components';
 import { useTheme } from '../theme/ThemeProvider';
-import { Eyebrow, WordHero, GlossLine, Caption, FootNote, PromptText, CardBody, CardFooter, CompareRow, PlayBackToBack, ResultNote, loopResultNote } from '../components/cardChrome';
+import { Eyebrow, WordHero, GlossLine, Caption, FootNote, PromptText, CardBody, CardFooter, CompareRow, PlayBackToBack, ResultNote, RevealGlossPill, loopResultNote } from '../components/cardChrome';
 import { useLoopStage } from './useLoopStage';
 import { shouldShowGloss } from './glossVisibility';
 import type { RecordingCardProps, ChoiceCardProps } from './cardProps';
@@ -95,13 +95,7 @@ export function WordSay(props: Props): React.JSX.Element {
             {showGlossOnSpeak ? (
               <Text style={[styles.cueSmall, { color: T.sub }]}>{item.gloss}</Text>
             ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setTappedReveal(true)}
-                style={[styles.revealBtn, { borderColor: T.hair }]}
-              >
-                <Text style={[styles.revealText, { color: T.sub }]}>Show meaning</Text>
-              </Pressable>
+              <RevealGlossPill onPress={() => setTappedReveal(true)} />
             )}
             <WordHero size={52}>{item.target}</WordHero>
             {item.pron ? <GlossLine gloss={item.pron} size={13.5} /> : null}
@@ -169,6 +163,4 @@ const styles = StyleSheet.create({
   wave: { width: '70%', marginTop: 4 },
   mic: { alignItems: 'center', rowGap: 12, marginTop: 8 },
   compare: { width: '100%', rowGap: 10, marginTop: 8 },
-  revealBtn: { paddingVertical: 11, paddingHorizontal: 28, borderRadius: 99, borderWidth: 1.5, alignSelf: 'center' },
-  revealText: { fontSize: 14, fontWeight: '600' },
 });

@@ -6,9 +6,9 @@
 // honest SRS correctness. A correct pick turns green, then completes after a short readable beat.
 // Visual: matches mockup word/hear choose stage (eyebrow, audio hero, choice list).
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Screen, PlayOrb, ChoiceButton, CtaButton, SpeedChip, LiveWaveform, usePlayClip, FRAME_MS, TryAgainNote, type Speed } from '../components';
-import { Eyebrow, Caption, CardBody, CardFooter, GlossLine } from '../components/cardChrome';
+import { Eyebrow, Caption, CardBody, CardFooter, GlossLine, RevealGlossPill } from '../components/cardChrome';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
 import { shouldShowGloss } from './glossVisibility';
@@ -105,13 +105,8 @@ export function WordHear({ item, onPlay, onStop, onPreload, onAnswer, onComplete
             ))}
           </View>
         ) : (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setTappedReveal(true)}
-            style={[styles.revealBtn, { borderColor: T.hair }]}
-          >
-            <Text style={[styles.revealText, { color: T.sub }]}>Show meaning</Text>
-          </Pressable>
+          // revealGap keeps this card's original spacing (its pill sat 10px below the audio hero).
+          <RevealGlossPill onPress={() => setTappedReveal(true)} style={styles.revealGap} />
         )}
         {wrongValue ? <TryAgainNote onRetry={() => setWrongValue(null)} /> : null}
       </CardBody>
@@ -131,6 +126,5 @@ const styles = StyleSheet.create({
   headword: { fontFamily: fonts.headline, fontSize: 30, fontWeight: '600', textAlign: 'center', marginTop: 6 },
   wave: { width: '78%', marginTop: 4 },
   choices: { width: '100%', rowGap: 10, marginTop: 10 },
-  revealBtn: { paddingVertical: 11, paddingHorizontal: 28, borderRadius: 99, borderWidth: 1.5, alignSelf: 'center', marginTop: 10 },
-  revealText: { fontSize: 14, fontWeight: '600' },
+  revealGap: { marginTop: 10 },
 });

@@ -1,9 +1,10 @@
 // LiteralNote is PURE (theme + props only). Render it under ThemeProvider with fixture props and
 // assert it shows the literal/usage text when authored, and renders nothing when there is no literal.
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '../theme/ThemeProvider';
-import { LiteralNote, CompareRow } from './cardChrome';
+import { LiteralNote, CompareRow, RevealGlossPill } from './cardChrome';
 import { LiveWaveform } from './LiveWaveform';
 
 jest.useFakeTimers();
@@ -31,6 +32,34 @@ describe('LiteralNote', () => {
   it('renders nothing when there is no literal reading', () => {
     const u = renderNote({ usageNote: 'orphan note' });
     expect(u.toJSON()).toBeNull();
+  });
+});
+
+// RevealGlossPill — the ONE shared "Show meaning" pill (word/say, word/pic-review, word/hear,
+// CardShell). Tapping must fire onPress (never a dead button — founder bug 8a191f4e), and the
+// style prop must merge on top so call sites can keep layout-only tweaks (word/hear's marginTop).
+describe('RevealGlossPill', () => {
+  it('renders the Show meaning label and fires onPress when tapped', () => {
+    const onPress = jest.fn();
+    const u = render(
+      <ThemeProvider>
+        <RevealGlossPill onPress={onPress} />
+      </ThemeProvider>,
+    );
+    fireEvent.press(u.getByText('Show meaning'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('merges a layout-only style prop on top of the pill styling (word/hear keeps its marginTop)', () => {
+    const u = render(
+      <ThemeProvider>
+        <RevealGlossPill onPress={jest.fn()} style={{ marginTop: 10 }} />
+      </ThemeProvider>,
+    );
+    const pill = u.getByRole('button');
+    const flat = StyleSheet.flatten(pill.props.style);
+    expect(flat.marginTop).toBe(10);
+    expect(flat.borderRadius).toBe(99); // base pill styling survives the merge
   });
 });
 
