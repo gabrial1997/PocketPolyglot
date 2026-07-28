@@ -11,7 +11,9 @@ describe('StubProgressService', () => {
       ...new StubProgressService(),
       getCoverage: async () => ({ total: 0, knownRanks: [] as number[] }),
     };
-    expect(Object.keys(spread)).toEqual(expect.arrayContaining(['getBandWords', 'getCoverage']));
+    expect(Object.keys(spread)).toEqual(
+      expect.arrayContaining(['getBandWords', 'getCoverage', 'getPhraseProgress']),
+    );
     expect(typeof spread.getBandWords).toBe('function');
   });
 });

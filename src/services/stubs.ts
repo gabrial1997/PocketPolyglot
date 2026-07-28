@@ -10,6 +10,7 @@ import type {
   ProgressService,
   ProgressCoverage,
   BandWord,
+  PhraseProgress,
   PodcastService,
   ProfileService,
   ProfileSnapshot,
@@ -105,6 +106,9 @@ export class StubProgressService implements ProgressService {
   };
   getBandWords = async (): Promise<BandWord[]> => {
     return []; // real impl: ranked lemmas slice (spec 2026-07-28)
+  };
+  getPhraseProgress = async (): Promise<PhraseProgress> => {
+    return { total: 0, unlocked: [] }; // real impl: phrase review_state × phrases (spec 2026-07-28)
   };
 }
 

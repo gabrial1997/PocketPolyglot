@@ -102,3 +102,72 @@ describe('SupabaseProgressService.getBandWords', () => {
     await expect(svc.getBandWords(1, 100)).rejects.toEqual({ message: 'boom' });
   });
 });
+
+describe('SupabaseProgressService.getPhraseProgress', () => {
+  const phrases = [
+    { id: 'p1', target: 'Labrīt!', gloss_en: 'Good morning!' },
+    { id: 'p2', target: 'Kā iet?', gloss_en: 'How is it going?' },
+    { id: 'p3', target: 'Paldies.', gloss_en: 'Thank you.' },
+  ];
+
+  it('counts the whole corpus and lists unlocked phrases, newest unlock first', async () => {
+    const svc = new SupabaseProgressService(
+      fakeClient({
+        phrases,
+        review_state: [
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p1' },
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p2' },
+        ],
+        review_log: [
+          // ascending created_at, as the query orders; first row per item = unlock moment
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p1', created_at: '2026-07-01T10:00:00Z' },
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p2', created_at: '2026-07-20T10:00:00Z' },
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p1', created_at: '2026-07-25T10:00:00Z' },
+        ],
+      }),
+      'u1',
+    );
+    await expect(svc.getPhraseProgress()).resolves.toEqual({
+      total: 3,
+      unlocked: [
+        { text: 'Kā iet?', gloss: 'How is it going?', unlockedAt: '2026-07-20T10:00:00Z' },
+        { text: 'Labrīt!', gloss: 'Good morning!', unlockedAt: '2026-07-01T10:00:00Z' },
+      ],
+    });
+  });
+
+  it('a phrase with a state row but no log rows yet sorts first (unlocked this session)', async () => {
+    const svc = new SupabaseProgressService(
+      fakeClient({
+        phrases,
+        review_state: [
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p1' },
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p3' },
+        ],
+        review_log: [
+          { user_id: 'u1', item_type: 'phrase', item_id: 'p1', created_at: '2026-07-01T10:00:00Z' },
+        ],
+      }),
+      'u1',
+    );
+    const res = await svc.getPhraseProgress();
+    expect(res.unlocked.map((p) => p.text)).toEqual(['Paldies.', 'Labrīt!']);
+    expect(res.unlocked[0]!.unlockedAt).toBeNull();
+  });
+
+  it('a fresh user gets total with an empty unlocked list, not an error', async () => {
+    const svc = new SupabaseProgressService(
+      fakeClient({ phrases, review_state: [], review_log: [] }),
+      'u1',
+    );
+    await expect(svc.getPhraseProgress()).resolves.toEqual({ total: 3, unlocked: [] });
+  });
+
+  it('propagates a query error', async () => {
+    const svc = new SupabaseProgressService(
+      fakeClient({ phrases, review_state: [], review_log: [] }, { phrases: { message: 'boom' } }),
+      'u1',
+    );
+    await expect(svc.getPhraseProgress()).rejects.toEqual({ message: 'boom' });
+  });
+});
