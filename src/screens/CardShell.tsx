@@ -2,8 +2,9 @@
 // the target word hero + gloss, and a slot for children (controls). Keeps every card stub tiny
 // while honouring the theme/type tokens. Not a card itself; a layout helper.
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Screen } from '../components';
+import { RevealGlossPill } from '../components/cardChrome';
 import { useTheme } from '../theme/ThemeProvider';
 import { type, fonts } from '../theme/tokens';
 import { shouldShowGloss } from './glossVisibility';
@@ -31,7 +32,10 @@ export function CardShell({
   const [tappedReveal, setTappedReveal] = useState(false);
   const mode = translationVisibility ?? 'auto';
   const showGloss = shouldShowGloss(mode, missed ?? false, tappedReveal);
-  const showRevealAffordance = gloss != null && !showGloss && mode === 'on-demand';
+  // Whenever the gloss is hidden (hint before a miss, on-demand before a tap) the reveal pill is
+  // rendered — the shipped contract (glossVisibility.ts): in hint mode "Show meaning" must work
+  // BEFORE a miss too (founder bug 8a191f4e). In auto mode showGloss is always true.
+  const showRevealAffordance = gloss != null && !showGloss;
 
   return (
     <Screen>
@@ -42,15 +46,7 @@ export function CardShell({
         ) : null}
         {pron ? <Text style={[styles.pron, { color: T.faint }]}>{pron}</Text> : null}
         {gloss && showGloss ? <Text style={[styles.gloss, { color: T.sub }]}>{gloss}</Text> : null}
-        {showRevealAffordance ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setTappedReveal(true)}
-            style={[styles.revealBtn, { borderColor: T.hair }]}
-          >
-            <Text style={[styles.revealText, { color: T.sub }]}>Show meaning</Text>
-          </Pressable>
-        ) : null}
+        {showRevealAffordance ? <RevealGlossPill onPress={() => setTappedReveal(true)} /> : null}
         <View style={styles.controls}>{children}</View>
       </View>
     </Screen>
@@ -69,8 +65,6 @@ const styles = StyleSheet.create({
   hero: { fontSize: type.wordHero, letterSpacing: type.wordHeroSpacing, textAlign: 'center' },
   pron: { fontSize: type.pron, textAlign: 'center' },
   gloss: { fontSize: type.body, textAlign: 'center' },
-  revealBtn: { paddingVertical: 11, paddingHorizontal: 28, borderRadius: 99, borderWidth: 1.5, alignSelf: 'center' },
-  revealText: { fontSize: 14, fontWeight: '600' },
   // Stretch full-width (so width:'100%' children like CtaButton/Waveform keep their size) but
   // center fixed-size children (orbs) within the column.
   controls: { marginTop: 24, rowGap: 16, alignSelf: 'stretch', alignItems: 'center' },

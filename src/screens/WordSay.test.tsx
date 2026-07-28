@@ -185,9 +185,13 @@ describe('WordSay', () => {
     expect(u.getByText('Nice work. Your next review is scheduled.')).toBeTruthy();
   });
 
-  // ── translationVisibility gating (Module C5) ──────────────────────────────
+  // ── translationVisibility gating (Module C5, corrected per founder bugs 7022d55b/8a191f4e) ──
   // WordSay: item.gloss is the CUE on the choose stage (English meaning → pick the Latvian word).
-  // auto: cue shown always. hint: cue hidden until missed. on-demand: cue hidden until tapped.
+  // The cue is the card's only stimulus, so the CHOOSE stage always shows it — hiding it left the
+  // learner with nothing to base an answer on. Gating applies to the SPEAK stage only, where the
+  // gloss is supplementary (the target word is the hero): auto = shown; on-demand = shown too
+  // (the cue already revealed the meaning on this card — no re-hide; founder decision 2026-07-28);
+  // hint = behind a working "Show meaning" tap, with a miss auto-revealing it.
 
   it("auto mode: gloss cue is shown immediately on choose stage", () => {
     const u = renderCard({ translationVisibility: 'auto' });
@@ -195,63 +199,66 @@ describe('WordSay', () => {
     expect(u.queryByText('Show meaning')).toBeNull();
   });
 
-  it("hint mode: gloss cue is hidden on choose stage, revealed after a wrong pick", () => {
+  it("hint mode: the choose stage still shows the gloss cue — it is the stimulus, not a hint", () => {
     const u = renderCard({ translationVisibility: 'hint' });
-    // Gloss cue is hidden; Show meaning affordance shown.
     // Note: 'house' could appear in the gloss cue OR in choice labels (choices have no gloss here).
     // Choices are Latvian words ('māja', 'maize') so they won't match 'house'.
-    expect(u.queryByText('house')).toBeNull();
-    expect(u.getByText('Show meaning')).toBeTruthy();
-    // Wrong pick: missed=true -> gloss reveals.
-    fireEvent.press(u.getByText('maize')); // wrong
-    expect(u.props.onComplete).not.toHaveBeenCalled(); // wrong-answer no-advance preserved
-    expect(u.getByText('Not quite — give it another try.')).toBeTruthy();
-    expect(u.getByText('house')).toBeTruthy(); // gloss now revealed after miss
+    expect(u.getByText('house')).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
   });
 
-  it("hint mode: gloss cue revealed after miss but card does NOT advance (wrong-answer rule preserved)", () => {
+  it("on-demand mode: the choose stage still shows the gloss cue — it is the stimulus", () => {
+    const u = renderCard({ translationVisibility: 'on-demand' });
+    expect(u.getByText('house')).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
+  });
+
+  it("hint mode: wrong pick does NOT advance (wrong-answer rule preserved)", () => {
     const u = renderCard({ translationVisibility: 'hint' });
     fireEvent.press(u.getByText('maize')); // wrong
-    // Gloss revealed but still on choose stage (card did not advance).
     expect(u.queryByText('Now say it')).toBeNull();
     expect(u.props.onComplete).not.toHaveBeenCalled();
+    expect(u.getByText('Not quite — give it another try.')).toBeTruthy();
   });
 
-  it("on-demand mode: gloss cue hidden until Show meaning tapped", () => {
+  it("on-demand mode: wrong pick does NOT advance (locked rule preserved)", () => {
     const u = renderCard({ translationVisibility: 'on-demand' });
+    fireEvent.press(u.getByText('maize')); // wrong
+    expect(u.props.onComplete).not.toHaveBeenCalled();
+    expect(u.getByText('Not quite — give it another try.')).toBeTruthy();
+  });
+
+  it('on-demand mode: the speak stage keeps the meaning visible — the choose-stage cue already showed it, no re-hide', () => {
+    const u = renderCard({ translationVisibility: 'on-demand' });
+    fireEvent.press(u.getByText('māja'));
+    advanceConfirm(); // choose -> speak
+    expect(u.getByText('Now say it')).toBeTruthy();
+    // On word/say the gloss IS the choose-stage cue, so on-demand mode does not hide it again
+    // behind a tap on the same card (founder decision 2026-07-28, review finding 4).
+    expect(u.getByText('house')).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
+  });
+
+  it("hint mode: the speak stage's Show meaning tap reveals the gloss (founder bug 8a191f4e — was a dead button)", () => {
+    const u = renderCard({ translationVisibility: 'hint' });
+    fireEvent.press(u.getByText('māja')); // clean first-try pick
+    advanceConfirm();
     expect(u.queryByText('house')).toBeNull();
-    expect(u.getByText('Show meaning')).toBeTruthy();
     fireEvent.press(u.getByText('Show meaning'));
     expect(u.getByText('house')).toBeTruthy();
     expect(u.queryByText('Show meaning')).toBeNull();
   });
 
-  it("on-demand mode: wrong pick after reveal does NOT advance (locked rule preserved)", () => {
-    const u = renderCard({ translationVisibility: 'on-demand' });
-    fireEvent.press(u.getByText('Show meaning'));
-    fireEvent.press(u.getByText('maize')); // wrong
-    expect(u.props.onComplete).not.toHaveBeenCalled();
-    expect(u.getByText('Not quite — give it another try.')).toBeTruthy();
-  });
-
-  it("on-demand mode: the speak stage keeps the gloss gated (no leak of the meaning the choose stage hid)", () => {
-    const u = renderCard({ translationVisibility: 'on-demand' });
-    // Answer correctly WITHOUT ever revealing the meaning.
-    fireEvent.press(u.getByText('māja'));
+  it('hint mode: a miss on choose auto-reveals the gloss on the speak stage — no extra tap', () => {
+    const u = renderCard({ translationVisibility: 'hint' });
+    fireEvent.press(u.getByText('maize')); // wrong pick = the miss
+    fireEvent.press(u.getByText('māja')); // recover
     advanceConfirm(); // choose -> speak
     expect(u.getByText('Now say it')).toBeTruthy();
-    // The gloss is still hidden behind the same on-demand gate.
-    expect(u.queryByText('house')).toBeNull();
-    fireEvent.press(u.getByText('Show meaning'));
+    // The miss auto-reveals the gloss (m.missed branch of showGlossOnSpeak): visible immediately,
+    // with no Show meaning pill to tap.
     expect(u.getByText('house')).toBeTruthy();
-  });
-
-  it("hint mode: the speak stage keeps the gloss hidden after a clean (no-miss) choose", () => {
-    const u = renderCard({ translationVisibility: 'hint' });
-    fireEvent.press(u.getByText('māja')); // clean first-try pick
-    advanceConfirm();
-    expect(u.queryByText('house')).toBeNull();
-    expect(u.getByText('Show meaning')).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
   });
 
   // ── audio-less items (non-blocking audio backfill) ───────────────────────────

@@ -22,6 +22,11 @@ export function PhraseHear({ item, onPlay, onStop, onPreload, onComplete, speed:
   const [speed, setSpeed] = useState<Speed>(speedProp ?? 1);
   const changeSpeed = (s: Speed): void => { setSpeed(s); onSpeedChange?.(s); };
   const { playing, positionMs, rate, play, stop: stopGate } = usePlayClip(env); // shared soundbar gate (real-amplitude, no loop)
+  // DELIBERATE exception to the translationVisibility contract (glossVisibility.ts): this card
+  // ignores item.translationVisibility and always starts with the meaning behind the toggle, in
+  // EVERY mode — listen-first pedagogy: on first exposure the learner should hear the phrase and
+  // try to parse it before revealing the English (founder decision 2026-07-28, review finding 5).
+  // Do NOT route this through shouldShowGloss.
   const [shown, setShown] = useState(false);
 
   const playClip = (): void => play(() => onPlay('native', speed), speed);

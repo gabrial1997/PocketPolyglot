@@ -36,14 +36,23 @@ describe('CardShell — translationVisibility gating', () => {
     expect(u.queryByText('Show meaning')).toBeNull();
   });
 
-  it('hint mode with missed=false: gloss is hidden, Show meaning not shown (no standalone affordance on shell)', () => {
+  it('hint mode with missed=false: gloss is hidden, Show meaning affordance shown (the pill must work BEFORE a miss — founder bug 8a191f4e)', () => {
     const u = renderShell({ translationVisibility: 'hint', missed: false });
     expect(u.queryByText('house')).toBeNull();
+    expect(u.getByText('Show meaning')).toBeTruthy();
   });
 
-  it('hint mode with missed=true: gloss is shown', () => {
+  it('hint mode: tapping Show meaning reveals the gloss without a miss', () => {
+    const u = renderShell({ translationVisibility: 'hint', missed: false });
+    fireEvent.press(u.getByText('Show meaning'));
+    expect(u.getByText('house')).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
+  });
+
+  it('hint mode with missed=true: gloss is shown, no reveal affordance', () => {
     const u = renderShell({ translationVisibility: 'hint', missed: true });
     expect(u.getByText('house')).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
   });
 
   it('on-demand mode: gloss is hidden initially, Show meaning affordance shown', () => {

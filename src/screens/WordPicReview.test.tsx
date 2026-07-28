@@ -216,7 +216,9 @@ describe('WordPicReview', () => {
   // ── translationVisibility gating (Module C5) ──────────────────────────────
   // WordPicReview: the picture is the cue; choices are Latvian WORDS (not glosses).
   // The gloss (English meaning) appears on the speak/rec stage as a GlossLine.
-  // Gating applies there: auto = always shown; hint = after miss on choose; on-demand = tap.
+  // Gating applies there: auto = always shown; hint = gloss hidden until a miss on choose
+  // auto-reveals it OR the learner taps "Show meaning" (the pill works with no miss —
+  // founder bug 8a191f4e); on-demand = tap only.
 
   it("auto mode: gloss is shown on the speak stage without any tap", () => {
     const u = renderCard({ translationVisibility: 'auto' });
@@ -237,6 +239,16 @@ describe('WordPicReview', () => {
     // No miss -> gloss hidden on speak stage.
     expect(u.queryByText(/house/)).toBeNull();
     expect(u.getByText('Show meaning')).toBeTruthy();
+  });
+
+  it("hint mode: the speak stage's Show meaning tap reveals the gloss (same dead-button class as founder bug 8a191f4e)", () => {
+    const u = renderCard({ translationVisibility: 'hint' });
+    fireEvent.press(u.getByText('māja')); // clean first-try pick
+    advanceConfirm();
+    expect(u.queryByText(/house/)).toBeNull();
+    fireEvent.press(u.getByText('Show meaning'));
+    expect(u.queryByText(/house/)).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
   });
 
   it("hint mode: gloss revealed on speak stage after a miss on choose (wrong-answer rule preserved)", () => {

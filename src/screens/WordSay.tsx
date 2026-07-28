@@ -5,10 +5,10 @@
 // LOCKED wrong-answer rule lives in useLoopStage (no advance / redden chosen / never reveal / remember).
 // Visual: matches mockup word/say (gloss cue + word list -> say it -> native/you compare).
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { Screen, PlayOrb, MicOrb, ChoiceButton, CtaButton, SpeedChip, TryAgainNote, LiveWaveform, usePlayClip, FRAME_MS, StageFade, type Speed } from '../components';
 import { useTheme } from '../theme/ThemeProvider';
-import { Eyebrow, WordHero, GlossLine, Caption, FootNote, PromptText, CardBody, CardFooter, CompareRow, PlayBackToBack, ResultNote, loopResultNote } from '../components/cardChrome';
+import { Eyebrow, WordHero, GlossLine, Caption, FootNote, PromptText, CardBody, CardFooter, CompareRow, PlayBackToBack, ResultNote, RevealGlossPill, loopResultNote } from '../components/cardChrome';
 import { useLoopStage } from './useLoopStage';
 import { shouldShowGloss } from './glossVisibility';
 import type { RecordingCardProps, ChoiceCardProps } from './cardProps';
@@ -24,12 +24,15 @@ export function WordSay(props: Props): React.JSX.Element {
   // Playback speed is ephemeral card state (CLAUDE.md boundary); the chip drives it.
   const [speed, setSpeed] = useState<Speed>(speedProp ?? 1);
   const changeSpeed = (s: Speed): void => { setSpeed(s); onSpeedChange?.(s); };
-  // translationVisibility gating (Module C5): ephemeral reveal state lives here.
+  // translationVisibility gating (Module C5): ephemeral reveal state lives here. It gates the
+  // SPEAK stage's supplementary gloss only — the choose stage always shows the gloss, because on
+  // this inverse card the gloss IS the stimulus ("which word says it?"); hiding it left nothing
+  // to base an answer on (founder bug 7022d55b).
   const [tappedReveal, setTappedReveal] = useState(false);
   const mode = item.translationVisibility ?? 'auto';
-  // showGlossCue: whether the English gloss cue on the choose stage is visible.
-  // auto = always; hint = after a miss (m.missed); on-demand = after explicit tap.
-  const showGlossCue = shouldShowGloss(mode, m.missed, tappedReveal);
+  // glossWasCue=true: on this card the gloss IS the choose-stage stimulus, so on-demand mode
+  // keeps it visible on the speak stage — no re-hide on the same card (review finding 4).
+  const showGlossOnSpeak = shouldShowGloss(mode, m.missed, tappedReveal, true);
   // Audio is a non-blocking backfill overlay: when the item has no envelope we hide the play orb
   // + waveform + speed chip (and the "Native" compare row) — never a silent orb (hasAudio
   // semantics per ReviewItem — `!!item.audio?.envelope`, same guard as WordPicReview).
@@ -61,17 +64,7 @@ export function WordSay(props: Props): React.JSX.Element {
         <>
           <CardBody>
             <Eyebrow>Review · say it</Eyebrow>
-            {showGlossCue ? (
-              <Text style={[styles.cue, { color: T.ink }]}>{item.gloss}</Text>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setTappedReveal(true)}
-                style={[styles.revealBtn, { borderColor: T.hair }]}
-              >
-                <Text style={[styles.revealText, { color: T.sub }]}>Show meaning</Text>
-              </Pressable>
-            )}
+            <Text style={[styles.cue, { color: T.ink }]}>{item.gloss}</Text>
             <PromptText>Which word says it?</PromptText>
             <View style={styles.choices}>
               {choices.map((c) => (
@@ -95,18 +88,14 @@ export function WordSay(props: Props): React.JSX.Element {
       {m.stage === 'speak' || m.stage === 'rec' ? (
         <>
           <CardBody>
-            {/* The gloss stays behind the same gate the choose stage enforced — never leak the
-                meaning the learner has not earned/requested (mirrors WordPicReview's speak stage). */}
-            {showGlossCue ? (
+            {/* Here the gloss is supplementary (the target word is the hero). hint = a miss on
+                choose auto-reveals it, otherwise it sits behind the reveal tap. on-demand = shown:
+                the choose-stage cue already revealed the meaning on this card, so it is not hidden
+                again behind a tap (glossWasCue — founder decision 2026-07-28). */}
+            {showGlossOnSpeak ? (
               <Text style={[styles.cueSmall, { color: T.sub }]}>{item.gloss}</Text>
             ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setTappedReveal(true)}
-                style={[styles.revealBtn, { borderColor: T.hair }]}
-              >
-                <Text style={[styles.revealText, { color: T.sub }]}>Show meaning</Text>
-              </Pressable>
+              <RevealGlossPill onPress={() => setTappedReveal(true)} />
             )}
             <WordHero size={52}>{item.target}</WordHero>
             {item.pron ? <GlossLine gloss={item.pron} size={13.5} /> : null}
@@ -174,6 +163,4 @@ const styles = StyleSheet.create({
   wave: { width: '70%', marginTop: 4 },
   mic: { alignItems: 'center', rowGap: 12, marginTop: 8 },
   compare: { width: '100%', rowGap: 10, marginTop: 8 },
-  revealBtn: { paddingVertical: 11, paddingHorizontal: 28, borderRadius: 99, borderWidth: 1.5, alignSelf: 'center' },
-  revealText: { fontSize: 14, fontWeight: '600' },
 });

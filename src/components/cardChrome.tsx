@@ -108,6 +108,20 @@ export function PromptText({ children, variant = 'ui' }: { children: React.React
   );
 }
 
+// ── "Show meaning" reveal pill (translationVisibility gating) ──────────────
+// Rendered by a card whenever a gated gloss is hidden (glossVisibility.ts contract): tapping it
+// must always reveal the meaning — never a dead button (founder bug 8a191f4e). One shared
+// component so the call sites (word/say, word/pic-review, word/hear, CardShell) cannot drift.
+// `style` lets a card add layout-only tweaks (e.g. word/hear's marginTop), never new visuals.
+export function RevealGlossPill({ onPress, style }: { onPress: () => void; style?: ViewStyle }): React.JSX.Element {
+  const T = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={[chrome.revealBtn, { borderColor: T.hair }, style]}>
+      <Text style={[chrome.revealText, { color: T.sub }]}>Show meaning</Text>
+    </Pressable>
+  );
+}
+
 // ── word-type tag ───────────────────────────────────────────────────────--
 export type TagTone = 'primary' | 'good' | 'neutral';
 export function wordTagFor(wc?: 'concrete' | 'abstract' | 'function'): { label: string; tone: TagTone } | null {
@@ -292,6 +306,8 @@ const chrome = StyleSheet.create({
   litNote: { width: '100%', alignItems: 'center', rowGap: 3, marginTop: 2 },
   litLine: { fontSize: 14, fontWeight: '500', textAlign: 'center', lineHeight: 20 },
   litUsage: { fontSize: 13, fontWeight: '500', textAlign: 'center', lineHeight: 18 },
+  revealBtn: { paddingVertical: 11, paddingHorizontal: 28, borderRadius: 99, borderWidth: 1.5, alignSelf: 'center' },
+  revealText: { fontSize: 14, fontWeight: '600' },
   tag: { paddingVertical: 5, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1 },
   tagText: { fontSize: 11, fontWeight: '700', letterSpacing: 1.2 },
   mnem: { width: '100%', borderRadius: 20, padding: 18, borderWidth: StyleSheet.hairlineWidth },

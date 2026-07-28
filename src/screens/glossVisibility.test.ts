@@ -19,7 +19,9 @@ describe('shouldShowGloss', () => {
     });
   });
 
-  // hint — recall scaffolding: gloss is hidden until a wrong answer is given
+  // hint — recall scaffolding: gloss is hidden until a wrong answer OR an explicit reveal tap.
+  // (Founder bug 8a191f4e: cards render a "Show meaning" pill whenever the gloss is hidden, so a
+  // mode that ignores the tap makes that pill a dead button.)
   describe("mode: 'hint'", () => {
     it('hides when not missed and not tapped', () => {
       expect(shouldShowGloss('hint', false, false)).toBe(false);
@@ -27,9 +29,8 @@ describe('shouldShowGloss', () => {
     it('shows when missed (wrong pick revealed it)', () => {
       expect(shouldShowGloss('hint', true, false)).toBe(true);
     });
-    it('hides when only tapped but not missed', () => {
-      // tappedReveal does NOT trigger hint mode — only a miss does
-      expect(shouldShowGloss('hint', false, true)).toBe(false);
+    it('shows when tapped (the Show meaning pill must never be a no-op)', () => {
+      expect(shouldShowGloss('hint', false, true)).toBe(true);
     });
     it('shows when both missed and tapped', () => {
       expect(shouldShowGloss('hint', true, true)).toBe(true);
@@ -49,6 +50,22 @@ describe('shouldShowGloss', () => {
     });
     it('shows when both missed and tapped', () => {
       expect(shouldShowGloss('on-demand', true, true)).toBe(true);
+    });
+  });
+
+  // glossWasCue — the gloss was ALREADY shown on this card as the stimulus (word/say's choose
+  // stage). Once shown, on-demand mode does not hide it again behind a tap on the same card
+  // (founder decision 2026-07-28, review finding 4). Hint mode's contract is unchanged: the
+  // speak-stage gloss still waits for a miss or an explicit tap.
+  describe('glossWasCue (no re-hide on the same card)', () => {
+    it('on-demand: shows with no tap and no miss when the gloss was the cue', () => {
+      expect(shouldShowGloss('on-demand', false, false, true)).toBe(true);
+    });
+    it('hint: unchanged — still hides before a miss/tap even when the gloss was the cue', () => {
+      expect(shouldShowGloss('hint', false, false, true)).toBe(false);
+    });
+    it('defaults to false: omitting it keeps the plain on-demand tap gate', () => {
+      expect(shouldShowGloss('on-demand', false, false)).toBe(false);
     });
   });
 });
