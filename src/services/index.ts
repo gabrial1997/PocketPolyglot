@@ -4,7 +4,6 @@
 import type { ReviewItem } from '../types/reviewItem';
 import type { CardResult } from '../types/cardResult';
 import type { PlaybackStatus } from '../types/playback';
-import type { Rung } from '../session/ladder';
 
 export type { PlaybackStatus } from '../types/playback';
 
@@ -32,10 +31,14 @@ export interface RecorderService {
 /** SRS. Lives in the controller, NOT the card. */
 export interface SrsService {
   getDueBatch(): Promise<ReviewItem[]>;
-  /** Returns the next-review label and the derived post-retrieval rung (graduation floor, C4). */
-  submit(result: CardResult): Promise<{ nextReviewLabel: string; rung: Rung }>;
+  /** Post one card outcome (schedule + log). The controller fires this in the background and
+   *  discards any result — rungs/labels are derived where they're consumed (getDueBatch). */
+  submit(result: CardResult): Promise<void>;
   /** Tier-B home summary (WIRING_MAP §3). */
   getDueSummary(): Promise<{ newCount: number; reviewCount: number }>;
+  /** Drop any cached batch (dev time-travel / reset-progress hook). Optional — only caching
+   *  implementations need it; call as `srs.invalidateBatchCache?.()`. */
+  invalidateBatchCache?(): void;
 }
 
 /** Set of known lemma ids — gates phrase unlocking (BACKEND_INTEGRATION §5). */

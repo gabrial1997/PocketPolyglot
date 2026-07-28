@@ -475,6 +475,61 @@ describe('SupabaseSrsService.getDueBatch — MC distractors', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Perf regression: phrase enrichment must fetch phrase_components in ONE batched
+// `.in('phrase_id', …)` query for the whole batch, never one serial select per phrase
+// (the N+1 pattern removed in perf/session-load). Correctness of the component data
+// itself is covered by the ordering/breakdown tests; this pins the round-trip count.
+// ---------------------------------------------------------------------------
+describe('SupabaseSrsService.getDueBatch — batched phrase_components (no N+1)', () => {
+  it('two due phrases cost exactly one phrase_components query', async () => {
+    const NOW = new Date(1_900_000_000_000 + 1_000_000_000);
+    const tables: Record<string, Row[]> = {
+      review_state: [
+        { ...stateRow('phrase', 'p-1', 0), stage: 'review' },
+        { ...stateRow('phrase', 'p-2', 60), stage: 'review' },
+      ] as unknown as Row[],
+      lemmas: [
+        contentRow('l-1', { envelope: [0.5], native_url: 'l-1.mp3' }),
+        contentRow('l-2', { envelope: [0.5], native_url: 'l-2.mp3' }),
+      ],
+      phrases: [
+        contentRow('p-1', { envelope: [0.5], target: 'l-1 l-2' }),
+        contentRow('p-2', { envelope: [0.5], target: 'l-2 l-1' }),
+      ],
+      phrase_components: [
+        { phrase_id: 'p-1', lemma_id: 'l-1', position: 0 },
+        { phrase_id: 'p-1', lemma_id: 'l-2', position: 1 },
+        { phrase_id: 'p-2', lemma_id: 'l-2', position: 0 },
+        { phrase_id: 'p-2', lemma_id: 'l-1', position: 1 },
+      ],
+      minimal_pairs: [],
+      review_log: [],
+      known_lemmas: [],
+      profiles: [],
+    };
+    const client = fakeClient(tables, {}) as { from: (t: string) => unknown };
+    let componentQueries = 0;
+    const origFrom = client.from.bind(client);
+    client.from = (table: string) => {
+      if (table === 'phrase_components') componentQueries += 1;
+      return origFrom(table);
+    };
+    const svc = new SupabaseSrsService(client as never, 'u1', undefined, () => NOW);
+
+    const batch = await svc.getDueBatch();
+
+    // Both phrases still carry their position-ordered components…
+    const p1 = batch.find((i) => i.id === 'p-1');
+    const p2 = batch.find((i) => i.id === 'p-2');
+    expect(p1?.componentLemmaIds).toEqual(['l-1', 'l-2']);
+    expect(p2?.componentLemmaIds).toEqual(['l-2', 'l-1']);
+    // …but the whole batch cost ONE phrase_components round-trip. (Both phrases are already
+    // introduced, so phraseCandidates has no candidate rows and issues no components query.)
+    expect(componentQueries).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // B2: New tests for the rewritten getDueBatch that sources candidates from
 //     content tables (no review_state row needed to surface new items).
 // ---------------------------------------------------------------------------

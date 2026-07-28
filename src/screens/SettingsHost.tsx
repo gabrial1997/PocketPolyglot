@@ -29,7 +29,7 @@ export function SettingsHost(): React.JSX.Element {
   const { user, signOut } = useAuth();
   const { mode, setMode } = useThemeMode();
   const { enabled: hapticsEnabled, setEnabled: setHapticsEnabled } = useHaptics();
-  const { profile } = useServices();
+  const { profile, srs } = useServices();
   const [recConsent, setRecConsent] = useState(false);
 
   useEffect(() => {
@@ -91,6 +91,8 @@ export function SettingsHost(): React.JSX.Element {
           void skipDay().then((n) => {
             setDevOffset(n);
             setResetError(false);
+            // The cached batch belongs to yesterday's clock — drop it so Home/session refetch.
+            srs.invalidateBatchCache?.();
           });
         },
         onResetProgress: () => {
@@ -98,6 +100,9 @@ export function SettingsHost(): React.JSX.Element {
             .then(() => {
               setDevOffset(getOffsetDays());
               setResetError(false);
+              // Progress rows (incl. seeded drills) are gone — drop the cached batch and
+              // re-arm the SRS service's one-time drill seeding.
+              srs.invalidateBatchCache?.();
             })
             .catch(() => setResetError(true));
         },

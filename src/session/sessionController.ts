@@ -61,9 +61,11 @@ export function useSession(): SessionState {
 
   const reload = useCallback(async () => {
     setLoading(true);
-    await known.refresh();
+    // known.refresh() and the batch fetch are independent — run them concurrently (the serial
+    // await added a full round-trip to every session entry). The knownGen bump still lands
+    // before loading flips, so the first card's knownUnion is computed post-refresh as before.
+    const [, items] = await Promise.all([known.refresh(), srs.getDueBatch()]);
     setKnownGen((g) => g + 1); // the persisted known set just (re)loaded — recompute knownUnion
-    const items = await srs.getDueBatch();
     setQueue(expandLearningSteps(items, LEARNING_STEP_GROUP_SIZE));
     setPos(0);
     revealed.current = new Set();

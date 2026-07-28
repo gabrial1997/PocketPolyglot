@@ -65,7 +65,7 @@ function fakeServices(
     recorder: { start: async () => {}, stop: async () => 'rec://x', isRecording: () => false },
     srs: {
       getDueBatch: async () => batch,
-      submit: async () => ({ nextReviewLabel: 'Tomorrow', rung: 'recognition' as const }),
+      submit: async () => {},
       getDueSummary: async () => ({ newCount: 0, reviewCount: 0 }),
     },
     known: { has: (id: string) => knownIds.has(id), all: () => knownIds, refresh: async () => {} },

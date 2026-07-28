@@ -259,14 +259,19 @@ describe('SupabaseSrsService.submit — teach cards do not grade FSRS', () => {
       const fake = makeFakeClientForTemplateTest({ priorStateByTemplate: {} });
       const svc = new SupabaseSrsService(fake.client, 'user-1');
 
-      const res = await svc.submit({ itemId: 'lemma-1', cardKind: kind, spoke: false } as CardResult);
+      await svc.submit({ itemId: 'lemma-1', cardKind: kind, spoke: false } as CardResult);
 
       expect(fake.reviewStateSelects).toHaveLength(0);
       expect(fake.reviewStateUpserts).toHaveLength(0);
-      // The exposure still lands in review_log (analytics + arc history).
-      expect(fake.reviewLog).toContainEqual(expect.objectContaining({ item_id: 'lemma-1', card_kind: kind }));
-      // The arc serves the MC step later this same session.
-      expect(res.nextReviewLabel).toBe('Next review later today');
+      // The exposure still lands in review_log (analytics + arc history), stamped with the
+      // teach-card interval label (the arc serves the MC step later this same session).
+      expect(fake.reviewLog).toContainEqual(
+        expect.objectContaining({
+          item_id: 'lemma-1',
+          card_kind: kind,
+          interval_label: 'Next review later today',
+        }),
+      );
     },
   );
 
