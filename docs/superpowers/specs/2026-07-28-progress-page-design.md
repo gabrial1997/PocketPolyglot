@@ -1,6 +1,6 @@
 # Progress page — complete the screen (design)
 
-**Date:** 2026-07-28 · **Status:** approved by founder (brainstorm session)
+**Date:** 2026-07-28 · **Status:** implemented 2026-07-28 (this plan)
 **Drivers:** bug reports `9a108b0f` ("The percent sign is cutoff and I can not scroll down on
 the screen", screen `prog`, 2026-07-28) and `bec17358` ("This page needs to be completed",
 screen `prog`, 2026-07-27).
