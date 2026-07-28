@@ -53,9 +53,31 @@ export interface ProgressCoverage {
   knownRanks: number[];
 }
 
+/** One corpus word for a band's word-list sheet (user-independent — known-ness is derived
+ *  client-side from ProgressCoverage.knownRanks). */
+export interface BandWord {
+  /** 1-based frequency rank. */
+  rank: number;
+  lemma: string;
+  gloss: string;
+}
+
+/** Phrase-unlock progress for the `prog` screen's Phrases section (spec 2026-07-28).
+ *  A phrase is unlocked iff a review_state row (item_type='phrase') exists for the user. */
+export interface PhraseProgress {
+  /** All rows in `phrases` — the honest corpus size, no QA/audio filter. */
+  total: number;
+  /** Unlocked phrases, most recently unlocked first (null unlockedAt = this session, first). */
+  unlocked: { text: string; gloss: string; unlockedAt: string | null }[];
+}
+
 /** Tier-B `prog` screen: coverage of the ~1,000 core words (WIRING_MAP §3). NOT a card. */
 export interface ProgressService {
   getCoverage(): Promise<ProgressCoverage>;
+  /** Words of one frequency band, rank-ascending — feeds the band word sheet (spec 2026-07-28). */
+  getBandWords(startRank: number, endRank: number): Promise<BandWord[]>;
+  /** Phrase-unlock stat + list — feeds the Phrases section and its sheet (spec 2026-07-28). */
+  getPhraseProgress(): Promise<PhraseProgress>;
 }
 
 /** Tier-B `pod` screen: a generated episode built from the known-word set (WIRING_MAP §3). */

@@ -44,3 +44,13 @@ describe('computeBands', () => {
     expect(bands.map((b) => b.known)).toEqual([1, 0, 0, 0]);
   });
 });
+
+describe('BAND_DEFS ranges', () => {
+  it('carries an explicit contiguous [lo, hi] per band, starting at rank 1', () => {
+    expect(BAND_DEFS[0]!.lo).toBe(1);
+    for (let i = 1; i < BAND_DEFS.length; i++) {
+      expect(BAND_DEFS[i]!.lo).toBe(BAND_DEFS[i - 1]!.hi + 1);
+    }
+    expect(BAND_DEFS[BAND_DEFS.length - 1]!.hi).toBe(1000);
+  });
+});

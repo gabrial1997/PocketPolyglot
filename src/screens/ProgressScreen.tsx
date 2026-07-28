@@ -9,7 +9,7 @@
 // The bottom Today/Listen/Progress tab bar is app navigation chrome (mounted by the navigator), not
 // this screen — omitted here, matching the HomeScreen drop-in.
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Screen } from '../components';
 import { CardIcon } from '../components/cardChrome';
 import { useTheme } from '../theme/ThemeProvider';
@@ -22,11 +22,19 @@ const ROWS = 25;
 export function ProgressScreen({
   total = 1000,
   knownRanks = [],
+  phrases,
+  onBandPress,
+  onPhrasesPress,
 }: {
   /** Size of the core-word corpus (spec 2026-07-06). */
   total?: number;
   /** Frequency ranks (1-based) of the learner's known words — drives hero, bands, and grid. */
   knownRanks?: number[];
+  /** Phrase-unlock stat (spec 2026-07-28 §3); the section is hidden when absent. */
+  phrases?: { total: number; unlockedCount: number };
+  /** Band row tapped — index into BAND_DEFS. */
+  onBandPress?: (band: number) => void;
+  onPhrasesPress?: () => void;
 }): React.JSX.Element {
   const T = useTheme();
   const known = knownRanks.length;
@@ -43,7 +51,12 @@ export function ProgressScreen({
 
   return (
     <Screen>
-      <View style={styles.body}>
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyContent}
+        showsVerticalScrollIndicator={false}
+        testID="prog-scroll"
+      >
         <Text style={[styles.title, { color: T.ink, fontFamily: fonts.headline }]}>Progress</Text>
 
         {/* hero stat */}
@@ -86,12 +99,18 @@ export function ProgressScreen({
           </View>
         </View>
 
-        {/* frequency bands */}
+        {/* frequency bands — tappable, each opens its word sheet (spec 2026-07-28 §2) */}
         <View style={styles.bands}>
           {bands.map((b, i) => {
             const done = b.pct >= 100;
             return (
-              <View key={i} style={styles.bandRow}>
+              <Pressable
+                key={i}
+                accessibilityRole="button"
+                accessibilityLabel={`${b.label} — see words`}
+                onPress={() => onBandPress?.(i)}
+                style={styles.bandRow}
+              >
                 <View style={styles.bandMeta}>
                   <Text style={[styles.bandLabel, { color: T.ink }]}>{b.label}</Text>
                   <Text style={[styles.bandSub, { color: T.faint }]}>{b.sub}</Text>
@@ -102,21 +121,51 @@ export function ProgressScreen({
                 <View style={styles.bandPct}>
                   {done ? <CardIcon name="check" size={16} color={T.good} sw={2.4} /> : <Text style={[styles.bandPctText, { color: T.sub }]}>{b.pct}%</Text>}
                 </View>
-              </View>
+                <CardIcon name="chevR" size={13} color={T.faint} sw={2} />
+              </Pressable>
             );
           })}
         </View>
-      </View>
+
+        {/* phrases — unlocked so far (spec 2026-07-28 §3); same visual language as the bands */}
+        {phrases ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Phrases — see list"
+            onPress={() => onPhrasesPress?.()}
+            style={styles.phraseRow}
+          >
+            <View style={styles.bandMeta}>
+              <Text style={[styles.bandLabel, { color: T.ink }]}>Phrases</Text>
+              <Text style={[styles.bandSub, { color: T.faint }]}>
+                {phrases.unlockedCount} of {phrases.total} unlocked
+              </Text>
+            </View>
+            <View style={[styles.bandTrack, { backgroundColor: T.dark ? 'rgba(255,255,255,0.07)' : 'rgba(26,39,51,0.06)' }]}>
+              <View
+                style={{
+                  width: `${phrases.total > 0 ? Math.floor((100 * phrases.unlockedCount) / phrases.total) : 0}%`,
+                  height: '100%',
+                  borderRadius: 99,
+                  backgroundColor: T.primary,
+                }}
+              />
+            </View>
+            <CardIcon name="chevR" size={13} color={T.faint} sw={2} />
+          </Pressable>
+        ) : null}
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1, paddingTop: 46 },
+  body: { flex: 1 },
+  bodyContent: { paddingTop: 46, paddingBottom: 96 }, // bottom padding clears the tab bar
   title: { fontSize: 32, fontWeight: '500', letterSpacing: -0.3 },
   heroRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: 6, marginTop: 22 },
   heroNum: { fontSize: 72, fontWeight: '500', lineHeight: 84, letterSpacing: -2 },
-  heroPct: { fontSize: 34, fontWeight: '500', lineHeight: 38 },
+  heroPct: { fontSize: 34, fontWeight: '500', lineHeight: 46 },
   heroLine: { fontSize: 16.5, marginTop: 12, lineHeight: 23, maxWidth: 300 },
   heroSub: { fontSize: 14, marginTop: 6 },
   gridCard: { marginTop: 20, borderRadius: 22, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 14, borderWidth: StyleSheet.hairlineWidth },
@@ -131,4 +180,5 @@ const styles = StyleSheet.create({
   bandTrack: { flex: 1, height: 7, borderRadius: 99, overflow: 'hidden' },
   bandPct: { width: 38, alignItems: 'flex-end' },
   bandPctText: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  phraseRow: { flexDirection: 'row', alignItems: 'center', columnGap: 14, marginTop: 22 },
 });

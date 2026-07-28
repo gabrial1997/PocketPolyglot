@@ -9,6 +9,8 @@ import type {
   KnownWordsStore,
   ProgressService,
   ProgressCoverage,
+  BandWord,
+  PhraseProgress,
   PodcastService,
   ProfileService,
   ProfileSnapshot,
@@ -93,10 +95,21 @@ export class StubKnownWordsStore implements KnownWordsStore {
   }
 }
 
+// getCoverage/getBandWords are arrow-function INSTANCE fields (own properties), not prototype
+// methods — fixtures build ServiceBundle.progress via `{ ...new StubProgressService(), ... }`,
+// and object spread only copies OWN enumerable properties. Prototype methods would silently
+// vanish from the spread at runtime even though the type-checker stays happy (regression
+// 6fb9e6a). Keep this as arrow fields so a future ProgressService method survives every spread.
 export class StubProgressService implements ProgressService {
-  async getCoverage(): Promise<ProgressCoverage> {
+  getCoverage = async (): Promise<ProgressCoverage> => {
     return { total: 1000, knownRanks: [] }; // real impl: known_lemmas ranks vs core list (schema §3)
-  }
+  };
+  getBandWords = async (): Promise<BandWord[]> => {
+    return []; // real impl: ranked lemmas slice (spec 2026-07-28)
+  };
+  getPhraseProgress = async (): Promise<PhraseProgress> => {
+    return { total: 0, unlocked: [] }; // real impl: phrase review_state × phrases (spec 2026-07-28)
+  };
 }
 
 export class StubPodcastService implements PodcastService {
