@@ -26,8 +26,9 @@ export function WordPicReview(props: Props): React.JSX.Element {
   // translationVisibility gating (Module C5): ephemeral reveal state lives here.
   const [tappedReveal, setTappedReveal] = useState(false);
   const mode = item.translationVisibility ?? 'auto';
-  // showGloss: whether the GlossLine (English meaning) is visible on speak/result stages.
-  // auto = always; hint = after a miss; on-demand = after explicit tap.
+  // showGloss: whether the GlossLine (English meaning) is visible on the speak/rec stage.
+  // auto = always; hint = hidden until a miss auto-reveals it OR the learner taps "Show meaning";
+  // on-demand = tap only. The pill is rendered whenever the gloss is hidden (glossVisibility.ts).
   const showGloss = shouldShowGloss(mode, m.missed, tappedReveal);
   // Audio is a non-blocking backfill overlay: when the item has no envelope we hide the native
   // play orb + waveform + speed chip (and the "Native" compare row), keeping the picture, word,

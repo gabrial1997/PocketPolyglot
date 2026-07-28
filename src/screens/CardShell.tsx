@@ -31,7 +31,10 @@ export function CardShell({
   const [tappedReveal, setTappedReveal] = useState(false);
   const mode = translationVisibility ?? 'auto';
   const showGloss = shouldShowGloss(mode, missed ?? false, tappedReveal);
-  const showRevealAffordance = gloss != null && !showGloss && mode === 'on-demand';
+  // Whenever the gloss is hidden (hint before a miss, on-demand before a tap) the reveal pill is
+  // rendered — the shipped contract (glossVisibility.ts): in hint mode "Show meaning" must work
+  // BEFORE a miss too (founder bug 8a191f4e). In auto mode showGloss is always true.
+  const showRevealAffordance = gloss != null && !showGloss;
 
   return (
     <Screen>

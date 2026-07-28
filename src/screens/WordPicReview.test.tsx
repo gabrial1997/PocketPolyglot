@@ -216,7 +216,9 @@ describe('WordPicReview', () => {
   // ── translationVisibility gating (Module C5) ──────────────────────────────
   // WordPicReview: the picture is the cue; choices are Latvian WORDS (not glosses).
   // The gloss (English meaning) appears on the speak/rec stage as a GlossLine.
-  // Gating applies there: auto = always shown; hint = after miss on choose; on-demand = tap.
+  // Gating applies there: auto = always shown; hint = gloss hidden until a miss on choose
+  // auto-reveals it OR the learner taps "Show meaning" (the pill works with no miss —
+  // founder bug 8a191f4e); on-demand = tap only.
 
   it("auto mode: gloss is shown on the speak stage without any tap", () => {
     const u = renderCard({ translationVisibility: 'auto' });
