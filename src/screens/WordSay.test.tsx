@@ -249,6 +249,18 @@ describe('WordSay', () => {
     expect(u.queryByText('Show meaning')).toBeNull();
   });
 
+  it('hint mode: a miss on choose auto-reveals the gloss on the speak stage — no extra tap', () => {
+    const u = renderCard({ translationVisibility: 'hint' });
+    fireEvent.press(u.getByText('maize')); // wrong pick = the miss
+    fireEvent.press(u.getByText('māja')); // recover
+    advanceConfirm(); // choose -> speak
+    expect(u.getByText('Now say it')).toBeTruthy();
+    // The miss auto-reveals the gloss (m.missed branch of showGlossOnSpeak): visible immediately,
+    // with no Show meaning pill to tap.
+    expect(u.getByText('house')).toBeTruthy();
+    expect(u.queryByText('Show meaning')).toBeNull();
+  });
+
   // ── audio-less items (non-blocking audio backfill) ───────────────────────────
   // hasAudio = !!item.audio?.envelope. With no audio the card must never render a silent play
   // orb / waveform / speed chip, and the result stage must not offer a silent "Native" playback.

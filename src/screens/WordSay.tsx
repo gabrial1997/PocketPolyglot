@@ -86,8 +86,9 @@ export function WordSay(props: Props): React.JSX.Element {
       {m.stage === 'speak' || m.stage === 'rec' ? (
         <>
           <CardBody>
-            {/* Here the gloss is supplementary (the target word is the hero), so hint/on-demand
-                keep it behind the reveal tap (mirrors WordPicReview's speak stage). */}
+            {/* Here the gloss is supplementary (the target word is the hero). hint = a miss on
+                choose auto-reveals it, otherwise it sits behind the reveal tap; on-demand = tap
+                only (mirrors WordPicReview's speak stage). */}
             {showGlossOnSpeak ? (
               <Text style={[styles.cueSmall, { color: T.sub }]}>{item.gloss}</Text>
             ) : (
