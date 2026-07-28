@@ -49,3 +49,9 @@ The tunnel hostname is **random on every run** — always use the freshly printe
   (`ps -eo pid,cmd | grep -iE 'expo start|cloudflared'`). NB: `pkill -f cloudflared`
   self-terminates your shell on WSL2 because `-f` matches the pkill command's own line —
   kill by PID instead.
+- **Running from a git worktree (`.claude/worktrees/*`): copy `.env` in first.**
+  Worktrees don't carry git-ignored files, so a fresh worktree has no
+  `EXPO_PUBLIC_SUPABASE_URL`/`ANON_KEY` — the app renders but every login fails and the
+  console warns `[supabase] EXPO_PUBLIC_SUPABASE_URL / ANON_KEY not set`. Fix:
+  `cp <repo-root>/.env <worktree>/.env`, then **restart Metro** (`EXPO_PUBLIC_*` vars are
+  inlined at bundle time; a running server won't pick them up).

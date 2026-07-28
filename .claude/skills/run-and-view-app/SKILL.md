@@ -85,6 +85,12 @@ is a launch failure, not success. Check `list_console_messages` (types: ["error"
 ## Gotchas
 
 - `expo start` errors "Port 8081 is running this app in another window" → an instance is already
-  serving; just use it (curl returns 200), don't start a second.
+  serving; just use it (curl returns 200), don't start a second. Check whose checkout it serves
+  before trusting what you see: `readlink /proc/<metro-pid>/cwd` — a Metro started in the main
+  checkout shows the main checkout's branch, not your worktree's.
+- **Git worktrees have no `.env`** (ignored files don't carry over) → app renders but Supabase
+  auth is dead; console warns `[supabase] EXPO_PUBLIC_SUPABASE_URL / ANON_KEY not set`. Fix:
+  `cp` the repo root's `.env` into the worktree, then restart Metro (env is inlined at bundle
+  time).
 - Login is **email + password** (Supabase); Apple/Google/Forgot are cosmetic. To sign in you need a
   Supabase account (or disable Auth→Email→Confirm-email for a fast dev loop).
