@@ -5,7 +5,7 @@
 // live derivation against a real service is covered by ProgressHost.test.tsx — this file pins the
 // screen's own rendering (defaults, hero text formatting, dot-grid size).
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { render, fireEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { ProgressScreen } from './ProgressScreen';
 
@@ -60,5 +60,30 @@ describe('ProgressScreen (honest coverage)', () => {
     const u = renderScreen(); // the file's existing helper; any fixture props
     expect(u.getByTestId('prog-scroll')).toBeTruthy();
     expect(u.getByText('601 – 1000')).toBeTruthy();
+  });
+});
+
+describe('tappable bands + phrases section (spec 2026-07-28)', () => {
+  it('tapping a band row reports its BAND_DEFS index', () => {
+    const onBandPress = jest.fn();
+    const u = renderScreen({ onBandPress });
+    fireEvent.press(u.getByLabelText('101 – 300 — see words'));
+    expect(onBandPress).toHaveBeenCalledWith(1);
+  });
+
+  it('shows the phrases stat row and reports taps', () => {
+    const onPhrasesPress = jest.fn();
+    const u = renderScreen({
+      phrases: { total: 276, unlockedCount: 12 },
+      onPhrasesPress,
+    });
+    expect(u.getByText('12 of 276 unlocked')).toBeTruthy();
+    fireEvent.press(u.getByLabelText('Phrases — see list'));
+    expect(onPhrasesPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits the phrases section when the stat is absent', () => {
+    const u = renderScreen();
+    expect(u.queryByText(/unlocked/)).toBeNull();
   });
 });
