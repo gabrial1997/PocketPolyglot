@@ -9,6 +9,7 @@ import type {
   KnownWordsStore,
   ProgressService,
   ProgressCoverage,
+  BandWord,
   PodcastService,
   ProfileService,
   ProfileSnapshot,
@@ -96,6 +97,9 @@ export class StubKnownWordsStore implements KnownWordsStore {
 export class StubProgressService implements ProgressService {
   async getCoverage(): Promise<ProgressCoverage> {
     return { total: 1000, knownRanks: [] }; // real impl: known_lemmas ranks vs core list (schema §3)
+  }
+  async getBandWords(): Promise<BandWord[]> {
+    return []; // real impl: ranked lemmas slice (spec 2026-07-28)
   }
 }
 

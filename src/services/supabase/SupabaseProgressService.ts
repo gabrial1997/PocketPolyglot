@@ -6,7 +6,7 @@
 //   × lemmas.freq_rank (content table) → the known ranks the screen renders.
 // A known lemma WITHOUT a rank (off-list content) doesn't count toward "of the 1,000".
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ProgressService, ProgressCoverage } from '../index';
+import type { ProgressService, ProgressCoverage, BandWord } from '../index';
 
 /** REST page-size ceiling for the corpus fetch. The API caps a page at 1,000 rows — exactly the
  *  corpus size by design. If the corpus ever grows past that, replace this client-side join with
@@ -41,5 +41,18 @@ export class SupabaseProgressService implements ProgressService {
       .sort((a, b) => a - b);
 
     return { total: rankById.size, knownRanks };
+  }
+
+  async getBandWords(startRank: number, endRank: number): Promise<BandWord[]> {
+    const res = await this.client
+      .from('lemmas')
+      .select('freq_rank, lemma, gloss_en')
+      .gte('freq_rank', startRank)
+      .lte('freq_rank', endRank)
+      .order('freq_rank', { ascending: true })
+      .range(0, 499); // largest band spans 400 ranks — always one REST page
+    if (res.error) throw res.error;
+    const rows = (res.data ?? []) as { freq_rank: number; lemma: string; gloss_en: string }[];
+    return rows.map((r) => ({ rank: r.freq_rank, lemma: r.lemma, gloss: r.gloss_en }));
   }
 }
