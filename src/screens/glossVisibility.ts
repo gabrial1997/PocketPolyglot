@@ -15,6 +15,9 @@
  *                 e.g. word/say's choose-stage cue): once shown, it is not hidden again behind a
  *                 tap on the same card (founder decision 2026-07-28, review finding 4). Hint
  *                 mode's contract is unchanged by `glossWasCue` (miss or tap still required).
+ *
+ * Known exception: phrase/hear deliberately bypasses this helper — listen-first pedagogy keeps
+ * its meaning behind a toggle in every mode (see the `shown` state in PhraseHear.tsx).
  */
 export function shouldShowGloss(
   mode: 'auto' | 'hint' | 'on-demand',
