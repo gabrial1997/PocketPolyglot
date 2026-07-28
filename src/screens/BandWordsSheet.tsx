@@ -49,7 +49,7 @@ export function BandWordsSheet({
         {state.status === 'error' && (
           <View style={styles.center}>
             <Text style={[styles.errorText, { color: T.sub }]}>
-              Couldn't load these words right now. Check your connection and give it another try.
+              Couldn’t load these words right now. Check your connection and give it another try.
             </Text>
             <Pressable
               accessibilityRole="button"
