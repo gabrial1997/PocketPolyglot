@@ -13,7 +13,7 @@ import { ThemeProvider } from '../theme/ThemeProvider';
 import { ServiceProvider } from '../services/ServiceProvider';
 import { createStubServices } from '../services/stubs';
 import { PodcastHost } from './PodcastHost';
-import type { ProgressCoverage } from '../services/index';
+import type { ProgressCoverage, ProgressService } from '../services/index';
 
 type Episode = { title: string; transcript: string; audioUrl: string };
 
@@ -35,12 +35,12 @@ function makeAudio() {
 }
 
 let audio: ReturnType<typeof makeAudio>;
-let progress: { getCoverage: jest.Mock<Promise<ProgressCoverage>, []> };
+let progress: ProgressService & { getCoverage: jest.Mock<Promise<ProgressCoverage>, []> };
 let podcast: { getEpisode: jest.Mock<Promise<Episode>, []> };
 
 beforeEach(() => {
   audio = makeAudio();
-  progress = { getCoverage: jest.fn(async () => unlockedCoverage) };
+  progress = { ...createStubServices().progress, getCoverage: jest.fn(async () => unlockedCoverage) };
   podcast = { getEpisode: jest.fn(async () => defaultEpisode) };
 });
 

@@ -15,6 +15,7 @@ import { EditorProvider } from '../services/EditorProvider';
 import { SessionHost } from './index';
 import { CardIcon } from '../components/cardChrome';
 import { CONFIRM_MS } from '../screens/useLoopStage';
+import { createStubServices } from '../services/stubs';
 import type { ServiceBundle } from '../services';
 import type { ReviewItem } from '../types/reviewItem';
 
@@ -65,7 +66,10 @@ function fakeServices(batch: ReviewItem[], isEditorResult = false): ServiceBundl
       getDueSummary: async () => ({ newCount: 0, reviewCount: 0 }),
     },
     known: { has: () => false, all: () => new Set<string>(), refresh: async () => {} },
-    progress: { getCoverage: async () => ({ total: 1000, knownRanks: [] as number[] }) },
+    progress: {
+      ...createStubServices().progress,
+      getCoverage: async () => ({ total: 1000, knownRanks: [] as number[] }),
+    },
     podcast: { getEpisode: async () => ({ title: 'x', transcript: '', audioUrl: 'x' }) },
     profile: { getRecConsent: async () => false, setRecConsent: async () => {}, deleteRecordings: async () => {}, getProfile: async () => null, ensureProfile: async () => {}, setSeenDiacritics: async () => {}, setSeenConsent: async () => {}, setConsent: async () => {}, deleteAccount: async () => {} },
     editor: { isEditor: async () => isEditorResult, edit: async () => {} },

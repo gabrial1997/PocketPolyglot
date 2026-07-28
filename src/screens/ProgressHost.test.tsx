@@ -23,7 +23,7 @@ function renderHost(
       <ServiceProvider
         services={{
           ...createStubServices(),
-          progress: { getCoverage },
+          progress: { ...createStubServices().progress, getCoverage },
         }}
       >
         <ProgressHost />

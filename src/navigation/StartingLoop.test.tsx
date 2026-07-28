@@ -12,6 +12,7 @@ import { render, fireEvent, act } from '@testing-library/react-native';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { ServiceProvider } from '../services/ServiceProvider';
 import { SessionHost } from './index';
+import { createStubServices } from '../services/stubs';
 import type { ServiceBundle } from '../services';
 import type { ReviewItem } from '../types/reviewItem';
 
@@ -69,7 +70,10 @@ function fakeServices(
       getDueSummary: async () => ({ newCount: 0, reviewCount: 0 }),
     },
     known: { has: (id: string) => knownIds.has(id), all: () => knownIds, refresh: async () => {} },
-    progress: { getCoverage: async () => ({ total: 1000, knownRanks: [] as number[] }) },
+    progress: {
+      ...createStubServices().progress,
+      getCoverage: async () => ({ total: 1000, knownRanks: [] as number[] }),
+    },
     podcast: { getEpisode: async () => ({ title: 'x', transcript: '', audioUrl: 'x' }) },
     profile: { getRecConsent: async () => false, setRecConsent: async () => {}, deleteRecordings: async () => {}, getProfile: async () => null, ensureProfile: async () => {}, setSeenDiacritics: async () => {}, setSeenConsent: async () => {}, setConsent: async () => {}, deleteAccount: async () => {} },
     editor: { isEditor: async () => false, edit: async () => {} },
