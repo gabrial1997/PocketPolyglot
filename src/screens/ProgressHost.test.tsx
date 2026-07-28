@@ -21,7 +21,7 @@ const ranks = (from: number, to: number): number[] =>
 function renderHost(overrides: Partial<ProgressService> = {}) {
   const progress = {
     getCoverage: async () => ({ total: 1000, knownRanks: ranks(1, 250) }),
-    getBandWords: jest.fn(async (lo: number, hi: number) =>
+    getBandWords: jest.fn(async (lo: number, _hi: number) =>
       Array.from({ length: 3 }, (_, i) => ({ rank: lo + i, lemma: `w${lo + i}`, gloss: `g${lo + i}` })),
     ),
     getPhraseProgress: async () => ({
