@@ -117,6 +117,48 @@ export class SupabaseSrsService implements SrsService {
   ) {}
 
   // -------------------------------------------------------------------------
+  // Session-scoped batch cache (perf: session entry/exit round-trips).
+  //
+  // getDueSummary() derives Home's preview from the SAME pipeline the session runs, and the
+  // session's reload() calls getDueBatch() again seconds later — without a cache, one
+  // Home-mount → session-entry pays the full multi-query pipeline twice (and again on every
+  // Home re-mount). The assembled batch is cached per instance with a short TTL and shared
+  // with any caller that arrives while a fetch is already in flight.
+  //
+  // Honest-semantics guardrails (never serve a stale batch after a grade):
+  //   • submit() clears the cache FIRST — bumping the generation also stops an in-flight
+  //     fetch from caching its now-stale result (it is still returned once to its caller);
+  //   • freshness is measured on the injected clock, and the cache is stale when the clock
+  //     moves EITHER way: dev skip-to-next-day jumps forward past the TTL, and reset-progress
+  //     snaps back to real time (negative age);
+  //   • invalidateBatchCache() (the dev skip-day/reset UI hook) additionally re-arms the
+  //     one-time drill seeding, whose per-instance memo would otherwise mask a reset.
+  // -------------------------------------------------------------------------
+  private static readonly BATCH_TTL_MS = 60_000;
+  private batchCache: { items: ReviewItem[]; fetchedAtMs: number } | null = null;
+  private batchInflight: { promise: Promise<ReviewItem[]>; gen: number } | null = null;
+  private batchGen = 0;
+  /** ensureDrillsSeeded() completed for this instance (its DB gate settles once per user). */
+  private drillsSeeded = false;
+
+  /** Drop the cached batch and bump the generation (in-flight fetches won't cache either). */
+  private clearBatchCache(): void {
+    this.batchGen += 1;
+    this.batchCache = null;
+  }
+
+  /**
+   * Dev time-travel/reset hook (Settings → Developer): drop the cached batch AND re-arm the
+   * one-time drill seeding. Reset-progress deletes the seeded pair rows, so the per-instance
+   * memo must forget them; skip-day is covered by the clock-based staleness too, but calling
+   * this keeps both paths on one explicit contract.
+   */
+  invalidateBatchCache(): void {
+    this.clearBatchCache();
+    this.drillsSeeded = false;
+  }
+
+  // -------------------------------------------------------------------------
   // Private helpers — one DB query each; all injectable through `this.client`.
   // -------------------------------------------------------------------------
 
@@ -331,31 +373,12 @@ export class SupabaseSrsService implements SrsService {
       offset += CHUNK;
     }
 
-    // Load phrase_components for all candidate phrases in one query.
-    const phraseIds = collectedRows.map(r => r.id);
-    let componentsByPhrase: Map<string, string[]> = new Map();
-    if (phraseIds.length > 0) {
-      const { data: comps, error: compsErr } = await this.client
-        .from('phrase_components')
-        .select('phrase_id,lemma_id,position')
-        .in('phrase_id', phraseIds)
-        // Position order is load-bearing: compIds[0] below becomes anchorLemmaId (the phrase's
-        // FIRST component), which gates i+1 admission. Unordered rows would pick a random word.
-        .order('position', { ascending: true });
-      if (compsErr) throw compsErr;
-      if (comps) {
-        const compRows = comps as Array<{ phrase_id: string; lemma_id: string; position?: number }>;
-        componentsByPhrase = compRows.reduce((m, c) => {
-          const arr = m.get(c.phrase_id) ?? [];
-          arr.push(c.lemma_id);
-          m.set(c.phrase_id, arr);
-          return m;
-        }, new Map<string, string[]>());
-      }
-    }
+    // Load phrase_components for all candidate phrases in one query (position-ordered — see
+    // componentsForPhrases: compIds[0] becomes anchorLemmaId, which gates i+1 admission).
+    const componentsByPhrase = await this.componentsForPhrases(collectedRows.map(r => r.id));
 
     const candidates: Candidate[] = collectedRows.map((r, idx) => {
-      const compIds = componentsByPhrase.get(r.id) ?? [];
+      const compIds = (componentsByPhrase.get(r.id) ?? []).map(c => c.lemma_id);
       return {
         id: r.id,
         kind: 'phrase' as const,
@@ -389,6 +412,12 @@ export class SupabaseSrsService implements SrsService {
    * received one, permanently starving them of the L/Ļ / `ie` drills.
    */
   private async ensureDrillsSeeded(now: Date): Promise<void> {
+    // Per-instance memo: the DB gate below settles once per user, yet without this it still
+    // costs a count round-trip at the head of EVERY batch fetch. Cleared only by
+    // invalidateBatchCache() (dev reset-progress deletes the seeded rows). A drill published
+    // mid-session waits for the next service instance — same latency class as the existing
+    // "added after seeding" caveat below.
+    if (this.drillsSeeded) return;
     const { count, error: countErr } = await this.client
       .from('review_state')
       .select('*', { count: 'exact', head: true })
@@ -396,7 +425,10 @@ export class SupabaseSrsService implements SrsService {
       .eq('item_type', 'pair')
       .eq('template', 'recognition');
     if (countErr) throw countErr;
-    if ((count ?? 0) > 0) return; // already has drill rows — done.
+    if ((count ?? 0) > 0) {
+      this.drillsSeeded = true;
+      return; // already has drill rows — done.
+    }
 
     const { data: drillData, error: drillErr } = await this.client
       .from('minimal_pairs')
@@ -404,7 +436,10 @@ export class SupabaseSrsService implements SrsService {
       .eq('qa_status', 'native_ok');
     if (drillErr) throw drillErr;
     const drills = ((drillData ?? []) as MinimalPairRow[]).filter((d) => d.audio_url != null);
-    if (drills.length === 0) return;
+    if (drills.length === 0) {
+      this.drillsSeeded = true;
+      return;
+    }
 
     // due_at 1 day out: a fresh (or freshly reset) account's day 0 is the teach→MC→speak
     // word arc — perception drills join from the next session, not ahead of the first words.
@@ -423,6 +458,47 @@ export class SupabaseSrsService implements SrsService {
       .from('review_state')
       .upsert(rows, { onConflict: 'user_id,item_type,item_id,template', ignoreDuplicates: true });
     if (upErr) throw upErr;
+    this.drillsSeeded = true;
+  }
+
+  /** One `.in('id', …)` content fetch, returned as an id-keyed map. Empty ids → no query. */
+  private async contentMapByIds<T extends { id: string }>(
+    table: 'lemmas' | 'phrases' | 'minimal_pairs',
+    ids: string[],
+  ): Promise<Map<string, T>> {
+    const map = new Map<string, T>();
+    if (ids.length === 0) return map;
+    const { data, error } = await this.client.from(table).select('*').in('id', ids);
+    if (error) throw error;
+    for (const r of (data ?? []) as T[]) map.set(r.id, r);
+    return map;
+  }
+
+  /**
+   * One batched phrase_components fetch for a whole set of phrases (never per-phrase — the
+   * N+1 pattern this replaces). Position order is load-bearing twice over: the FIRST entry
+   * becomes a candidate's anchorLemmaId (gates i+1 admission), and componentLemmaIds must
+   * follow the phrase's word order. Rows missing `position` fall back to their arrival index
+   * within their phrase (the same `c.position ?? i` contract the per-phrase queries had).
+   */
+  private async componentsForPhrases(
+    phraseIds: string[],
+  ): Promise<Map<string, Array<{ lemma_id: string; position: number }>>> {
+    const map = new Map<string, Array<{ lemma_id: string; position: number }>>();
+    if (phraseIds.length === 0) return map;
+    const { data, error } = await this.client
+      .from('phrase_components')
+      .select('phrase_id,lemma_id,position')
+      .in('phrase_id', phraseIds)
+      .order('position', { ascending: true });
+    if (error) throw error;
+    const rows = (data ?? []) as Array<{ phrase_id: string; lemma_id: string; position?: number }>;
+    for (const c of rows) {
+      const arr = map.get(c.phrase_id) ?? [];
+      arr.push({ lemma_id: c.lemma_id, position: c.position ?? arr.length });
+      map.set(c.phrase_id, arr);
+    }
+    return map;
   }
 
   // -------------------------------------------------------------------------
@@ -430,6 +506,38 @@ export class SupabaseSrsService implements SrsService {
   // -------------------------------------------------------------------------
 
   async getDueBatch(): Promise<ReviewItem[]> {
+    // Serve the cached batch while fresh (see the cache block by the constructor). Staleness is
+    // symmetric on purpose: a NEGATIVE age means the injected clock moved backward (dev
+    // reset-progress clearing the day offset) — that must refetch, not serve the future's batch.
+    const nowMs = this.now().getTime();
+    if (this.batchCache) {
+      const age = nowMs - this.batchCache.fetchedAtMs;
+      if (age >= 0 && age < SupabaseSrsService.BATCH_TTL_MS) return this.batchCache.items;
+      this.batchCache = null;
+    }
+    // Share an in-flight fetch (Home's summary and the session's reload can overlap) — but only
+    // one from the current generation; a submit() mid-flight bumps the generation.
+    if (this.batchInflight && this.batchInflight.gen === this.batchGen) {
+      return this.batchInflight.promise;
+    }
+    const gen = this.batchGen;
+    const promise = this.fetchDueBatch()
+      .then((items) => {
+        // Cache only when nothing invalidated mid-flight — a grade landed during the fetch
+        // means these items may already be stale (serve them once, never from cache).
+        if (gen === this.batchGen) {
+          this.batchCache = { items, fetchedAtMs: this.now().getTime() };
+        }
+        return items;
+      })
+      .finally(() => {
+        if (this.batchInflight?.gen === gen) this.batchInflight = null;
+      });
+    this.batchInflight = { promise, gen };
+    return promise;
+  }
+
+  private async fetchDueBatch(): Promise<ReviewItem[]> {
     const now = this.now();
     const nowIso = now.toISOString();
 
@@ -463,39 +571,6 @@ export class SupabaseSrsService implements SrsService {
 
     const stateByKey = new Map<string, ReviewStateRow>();
     for (const s of dueStates) { stateByKey.set(`${s.item_type}:${s.item_id}`, s); }
-    const allDueRows = dueStates;
-
-    // ------------------------------------------------------------------
-    // 2. Build the SelectContext: gather counts + sets in parallel.
-    // ------------------------------------------------------------------
-    const [
-      intrToday,
-      acctAgeDays,
-      rolling,
-      recalled,
-      known,
-    ] = await Promise.all([
-      this.introducedToday(now),
-      this.accountAgeDays(now),
-      this.rollingRetention(),
-      this.recalledLemmaIds(),
-      this.knownLemmaIds(),
-    ]);
-
-    // ------------------------------------------------------------------
-    // 3. Load candidates: content rows without a review_state row.
-    //    lemmaCandidates() and phraseCandidates() internally skip already-introduced ids.
-    // ------------------------------------------------------------------
-    const [{ rows: lemmaRows, candidates: lemmaCandidates }, { rows: phraseRows, candidates: phraseCandidates }] =
-      await Promise.all([this.lemmaCandidates(), this.phraseCandidates()]);
-
-    const allCandidates: Candidate[] = [...lemmaCandidates, ...phraseCandidates];
-
-    // ------------------------------------------------------------------
-    // 4. Build DueRef[] from allDueRows (map to the light shape selectBatch needs).
-    //    We need content metadata (hasAudioEnvelope) for each due item; the same content
-    //    rows are re-used below as the enrichAndReorder prefetch (no double fetch).
-    // ------------------------------------------------------------------
 
     // Only lemma/phrase/pair rows can reach here: the due query is scoped to the recognition
     // template and no code path writes any other item_type ('wordform' scheduling is post-MVP).
@@ -504,33 +579,48 @@ export class SupabaseSrsService implements SrsService {
       phrase: [],
       pair: [],
     };
-    for (const s of allDueRows) {
+    for (const s of dueStates) {
       if (s.item_type !== 'wordform') dueByType[s.item_type].push(s.item_id);
     }
 
-    // Fetch lemma content for due items.
-    const dueLemmaMap = new Map<string, LemmaRow>();
-    if (dueByType.lemma.length > 0) {
-      const { data: dl, error: dlErr } = await this.client.from('lemmas').select('*').in('id', dueByType.lemma);
-      if (dlErr) throw dlErr;
-      for (const r of (dl ?? []) as LemmaRow[]) dueLemmaMap.set(r.id, r);
-    }
-    const duePhraseMap = new Map<string, PhraseRow>();
-    if (dueByType.phrase.length > 0) {
-      const { data: dp, error: dpErr } = await this.client.from('phrases').select('*').in('id', dueByType.phrase);
-      if (dpErr) throw dpErr;
-      for (const r of (dp ?? []) as PhraseRow[]) duePhraseMap.set(r.id, r);
-    }
-    const duePairMap = new Map<string, MinimalPairRow>();
-    if (dueByType.pair.length > 0) {
-      const { data: dpa, error: dpaErr } = await this.client.from('minimal_pairs').select('*').in('id', dueByType.pair);
-      if (dpaErr) throw dpaErr;
-      for (const r of (dpa ?? []) as MinimalPairRow[]) duePairMap.set(r.id, r);
-    }
+    // ------------------------------------------------------------------
+    // 2. Everything below depends only on the due rows above, so it all runs in ONE parallel
+    //    wave (was three serial rounds — SelectContext, then candidates, then due content):
+    //      • SelectContext counts + sets;
+    //      • candidates (content rows without a review_state row; lemmaCandidates()/
+    //        phraseCandidates() internally skip already-introduced ids);
+    //      • content rows for the due items — needed for DueRef.hasAudioEnvelope and re-used
+    //        below as the enrichAndReorder prefetch (no double fetch).
+    // ------------------------------------------------------------------
+    const [
+      intrToday,
+      acctAgeDays,
+      rolling,
+      recalled,
+      known,
+      { rows: lemmaRows, candidates: lemmaCandidates },
+      { rows: phraseRows, candidates: phraseCandidates },
+      dueLemmaMap,
+      duePhraseMap,
+      duePairMap,
+    ] = await Promise.all([
+      this.introducedToday(now),
+      this.accountAgeDays(now),
+      this.rollingRetention(),
+      this.recalledLemmaIds(),
+      this.knownLemmaIds(),
+      this.lemmaCandidates(),
+      this.phraseCandidates(),
+      this.contentMapByIds<LemmaRow>('lemmas', dueByType.lemma),
+      this.contentMapByIds<PhraseRow>('phrases', dueByType.phrase),
+      this.contentMapByIds<MinimalPairRow>('minimal_pairs', dueByType.pair),
+    ]);
 
-    // Build DueRef[] preserving allDueRows order.
+    const allCandidates: Candidate[] = [...lemmaCandidates, ...phraseCandidates];
+
+    // Build DueRef[] preserving dueStates order (the light shape selectBatch needs).
     const dueRefs: DueRef[] = [];
-    for (const s of allDueRows) {
+    for (const s of dueStates) {
       let hasAudioEnvelope = false;
       if (s.item_type === 'lemma') {
         const r = dueLemmaMap.get(s.item_id);
@@ -657,26 +747,23 @@ export class SupabaseSrsService implements SrsService {
     for (const r of prefetched?.candidateLemmaRows ?? []) lemmaMap.set(r.id, r);
     for (const r of prefetched?.candidatePhraseRows ?? []) phraseMap.set(r.id, r);
 
-    // Find any still-missing ids and fetch them.
+    // Find any still-missing ids and fetch them — the three content tables plus the batched
+    // phrase_components lookup are independent, so all four go in one parallel wave.
     const missingLemmaIds = orderedStates.filter(s => s.item_type === 'lemma' && !lemmaMap.has(s.item_id)).map(s => s.item_id);
     const missingPhraseIds = orderedStates.filter(s => s.item_type === 'phrase' && !phraseMap.has(s.item_id)).map(s => s.item_id);
     const missingPairIds = orderedStates.filter(s => s.item_type === 'pair' && !pairMap.has(s.item_id)).map(s => s.item_id);
+    const batchPhraseIds = orderedStates.filter(s => s.item_type === 'phrase').map(s => s.item_id);
 
-    if (missingLemmaIds.length > 0) {
-      const { data, error } = await this.client.from('lemmas').select('*').in('id', missingLemmaIds);
-      if (error) throw error;
-      for (const r of (data ?? []) as LemmaRow[]) lemmaMap.set(r.id, r);
-    }
-    if (missingPhraseIds.length > 0) {
-      const { data, error } = await this.client.from('phrases').select('*').in('id', missingPhraseIds);
-      if (error) throw error;
-      for (const r of (data ?? []) as PhraseRow[]) phraseMap.set(r.id, r);
-    }
-    if (missingPairIds.length > 0) {
-      const { data, error } = await this.client.from('minimal_pairs').select('*').in('id', missingPairIds);
-      if (error) throw error;
-      for (const r of (data ?? []) as MinimalPairRow[]) pairMap.set(r.id, r);
-    }
+    const [missingLemmas, missingPhrases, missingPairs, compsByPhrase] = await Promise.all([
+      this.contentMapByIds<LemmaRow>('lemmas', missingLemmaIds),
+      this.contentMapByIds<PhraseRow>('phrases', missingPhraseIds),
+      this.contentMapByIds<MinimalPairRow>('minimal_pairs', missingPairIds),
+      // ONE query for every phrase in the batch (was a serial per-phrase select — N+1).
+      this.componentsForPhrases(batchPhraseIds),
+    ]);
+    for (const [id, r] of missingLemmas) lemmaMap.set(id, r);
+    for (const [id, r] of missingPhrases) phraseMap.set(id, r);
+    for (const [id, r] of missingPairs) pairMap.set(id, r);
 
     // Build items in orderedStates sequence.
     const items: ReviewItem[] = [];
@@ -690,6 +777,13 @@ export class SupabaseSrsService implements SrsService {
       comps: Array<{ lemma_id: string; position: number }>;
     }> = [];
 
+    // Distractor RPCs run CONCURRENTLY (was one awaited RPC per item — the dominant serial
+    // cost of batch assembly). Each task closes over its item and attaches choices when its
+    // RPC lands; items[] order is fixed synchronously by the loop, so concurrency can't
+    // reorder the batch.
+    // (PromiseLike: supabase-js query/rpc builders are thenables, not full Promises.)
+    const enrichTasks: Array<PromiseLike<void>> = [];
+
     for (const s of orderedStates) {
       if (s.item_type === 'lemma') {
         const row = lemmaMap.get(s.item_id);
@@ -700,64 +794,54 @@ export class SupabaseSrsService implements SrsService {
         // here would be dead code). On error, or when the RPC yields zero decoys (a one-option
         // MC card would answer itself), leave choices undefined — the documented degrade path
         // (cards require ≥2 choices; see renderFor.ts / WordHear).
-        const { data: distractors, error: distractorErr } = await this.client.rpc('get_distractors', {
-          target: row.id,
-          n: 3,
-        });
-        const decoys = distractorErr ? [] : ((distractors ?? []) as LemmaRow[]);
-        if (decoys.length > 0) {
-          const choices = [
-            { value: item.target, gloss: item.gloss, correct: true },
-            ...decoys.map((d) => ({
-              value: d.lemma,
-              gloss: d.gloss_en,
-              correct: false,
-            })),
-          ];
-          // Shuffle so the correct answer isn't always the first option. Done once per fetch;
-          // the card renders this fixed order (positions stay stable across wrong-pick re-renders).
-          item.choices = shuffleInPlace(choices);
-        }
+        enrichTasks.push(
+          this.client
+            .rpc('get_distractors', { target: row.id, n: 3 })
+            .then(({ data: distractors, error: distractorErr }) => {
+              const decoys = distractorErr ? [] : ((distractors ?? []) as LemmaRow[]);
+              if (decoys.length === 0) return;
+              const choices = [
+                { value: item.target, gloss: item.gloss, correct: true },
+                ...decoys.map((d) => ({
+                  value: d.lemma,
+                  gloss: d.gloss_en,
+                  correct: false,
+                })),
+              ];
+              // Shuffle so the correct answer isn't always the first option. Done once per fetch;
+              // the card renders this fixed order (positions stay stable across wrong-pick re-renders).
+              item.choices = shuffleInPlace(choices);
+            }),
+        );
         items.push(item);
       } else if (s.item_type === 'phrase') {
         const row = phraseMap.get(s.item_id);
         if (!row) continue;
         const item = phraseRowToReviewItem(row, stateByKey.get(`phrase:${row.id}`));
-        const { data: components, error: componentsErr } = await this.client
-          .from('phrase_components')
-          .select('lemma_id,position')
-          .eq('phrase_id', row.id)
-          // Position order is load-bearing: componentLemmaIds must follow the phrase's word
-          // order, and the `c.position ?? i` fallback below indexes the returned row order.
-          .order('position', { ascending: true });
-        if (componentsErr) throw componentsErr;
-        if (components) {
-          const comps = components as { lemma_id: string; position?: number }[];
-          item.componentLemmaIds = comps.map((c) => c.lemma_id);
-          // Collected for the post-loop breakdown build (needs lemma text/gloss — batched below).
-          phraseComponents.push({
-            item,
-            comps: comps.map((c, i) => ({ lemma_id: c.lemma_id, position: c.position ?? i })),
-          });
-        }
+        // Components come from the hoisted batch query above (position-ordered).
+        const comps = compsByPhrase.get(row.id) ?? [];
+        item.componentLemmaIds = comps.map((c) => c.lemma_id);
+        // Collected for the post-loop breakdown build (needs lemma text/gloss — batched below).
+        phraseComponents.push({ item, comps });
         // Meaning-quiz distractors — same error-field + zero-decoy degrade rule as the lemma
         // branch above (rpc() never throws; a one-option quiz would answer itself).
-        const { data: pdist, error: pdistErr } = await this.client.rpc('get_phrase_distractors', {
-          target_id: row.id,
-          n: 3,
-        });
-        const pdecoys = pdistErr ? [] : ((pdist ?? []) as Array<{ id: string; gloss_en: string }>);
-        if (pdecoys.length > 0) {
-          const choices = [
-            { value: item.id, gloss: item.gloss, correct: true },
-            ...pdecoys.map((d) => ({
-              value: d.id,
-              gloss: d.gloss_en,
-              correct: false,
-            })),
-          ];
-          item.choices = shuffleInPlace(choices);
-        }
+        enrichTasks.push(
+          this.client
+            .rpc('get_phrase_distractors', { target_id: row.id, n: 3 })
+            .then(({ data: pdist, error: pdistErr }) => {
+              const pdecoys = pdistErr ? [] : ((pdist ?? []) as Array<{ id: string; gloss_en: string }>);
+              if (pdecoys.length === 0) return;
+              const choices = [
+                { value: item.id, gloss: item.gloss, correct: true },
+                ...pdecoys.map((d) => ({
+                  value: d.id,
+                  gloss: d.gloss_en,
+                  correct: false,
+                })),
+              ];
+              item.choices = shuffleInPlace(choices);
+            }),
+        );
         items.push(item);
       } else if (s.item_type === 'pair') {
         const row = pairMap.get(s.item_id);
@@ -766,28 +850,35 @@ export class SupabaseSrsService implements SrsService {
       }
     }
 
-    // Build the per-word intro breakdown for phrases: resolve component lemma text/gloss
-    // (one query for whatever the due/candidate lemma maps don't already hold) and align
-    // tokens by position via buildComponentBreakdown (pure, tested).
+    // Component lemmas the due/candidate maps don't already hold (for the phrase breakdowns)
+    // ride in the same concurrent wave as the distractor RPCs.
     if (phraseComponents.length > 0) {
       const missing = new Set<string>();
       for (const { comps } of phraseComponents) {
         for (const c of comps) if (!lemmaMap.has(c.lemma_id)) missing.add(c.lemma_id);
       }
       if (missing.size > 0) {
-        const { data, error } = await this.client.from('lemmas').select('*').in('id', [...missing]);
-        if (error) throw error;
-        for (const r of (data ?? []) as LemmaRow[]) lemmaMap.set(r.id, r);
-      }
-      for (const { item, comps } of phraseComponents) {
-        item.componentBreakdown = buildComponentBreakdown(
-          item.target,
-          comps.flatMap((c) => {
-            const l = lemmaMap.get(c.lemma_id);
-            return l ? [{ position: c.position, lemma: l.lemma, gloss: l.gloss_en }] : [];
+        enrichTasks.push(
+          this.contentMapByIds<LemmaRow>('lemmas', [...missing]).then((m) => {
+            for (const [id, r] of m) lemmaMap.set(id, r);
           }),
         );
       }
+    }
+
+    await Promise.all(enrichTasks);
+
+    // Build the per-word intro breakdown for phrases: align component lemma text/gloss by
+    // position via buildComponentBreakdown (pure, tested). After the wave above, lemmaMap
+    // holds every resolvable component.
+    for (const { item, comps } of phraseComponents) {
+      item.componentBreakdown = buildComponentBreakdown(
+        item.target,
+        comps.flatMap((c) => {
+          const l = lemmaMap.get(c.lemma_id);
+          return l ? [{ position: c.position, lemma: l.lemma, gloss: l.gloss_en }] : [];
+        }),
+      );
     }
 
     // Attach projected next-review labels.
@@ -897,7 +988,11 @@ export class SupabaseSrsService implements SrsService {
     return { label };
   }
 
-  async submit(result: CardResult): Promise<{ nextReviewLabel: string; rung: import('../../session/ladder').Rung }> {
+  async submit(result: CardResult): Promise<void> {
+    // Any grade changes due-ness — drop the cached batch BEFORE the writes so a failure
+    // partway through (state upserted, log insert failed) can never leave a stale batch
+    // being served. The drill-seed memo survives (seeding is unrelated to grading).
+    this.clearBatchCache();
     const now = this.now();
     const itemType = cardKindToDbType(result.cardKind);
     const template = cardKindToTemplate(result.cardKind);
@@ -943,30 +1038,11 @@ export class SupabaseSrsService implements SrsService {
       recording_id: recordingId,
     });
     if (logErr) throw logErr;
-
-    // graduation floors evaluated AFTER the FSRS state write (spec §6 C2)
-    // Load cumulative receptive/productive counts from review_log. repKind() is the single source
-    // of truth for the split (production card-kinds are completion-counted, not correctness-gated —
-    // see cardTemplate.ts), so classification happens there, not via an inline card-kind set here.
-    // The rung is DERIVED — no rung/ladder column is written; review_state.stage is untouched.
-    const { data: logData } = await this.client
-      .from('review_log')
-      .select('card_kind,correct')
-      .eq('user_id', this.userId)
-      .eq('item_id', result.itemId);
-
-    let receptiveReps = 0;
-    let productiveReps = 0;
-    if (logData) {
-      for (const row of logData as Array<{ card_kind: string; correct: boolean | null }>) {
-        const kind = repKind(row.card_kind, row.correct);
-        if (kind === 'productive') productiveReps += 1;
-        else if (kind === 'receptive') receptiveReps += 1;
-      }
-    }
-    const currentRung = computeRung(receptiveReps, productiveReps);
-
-    return { nextReviewLabel: label, rung: currentRung };
+    // No return payload: the controller fires submit() in the background and discards the
+    // result (sessionController advances the deck before the network settles). The per-answer
+    // rung/next-review derivation that used to live here cost an extra un-ranged review_log
+    // select per answer for a value nobody read — rungs are derived where they're consumed,
+    // in enrichAndReorder's single batched review_log query.
   }
 
   async getDueSummary(): Promise<{ newCount: number; reviewCount: number }> {
@@ -974,6 +1050,8 @@ export class SupabaseSrsService implements SrsService {
     // (A stage='new' COUNT on review_state is wrong here: the core loop sources new words from the
     // content tables and never persists a stage='new' row, so that count is effectively always 0.)
     // new = distinct words being introduced today (un-expanded); review = everything FSRS-due.
+    // getDueBatch() is cached (see the cache block by the constructor), so a Home mount right
+    // before or after a session reads the batch it already has instead of re-running the pipeline.
     const batch = await this.getDueBatch();
     let newCount = 0;
     let reviewCount = 0;

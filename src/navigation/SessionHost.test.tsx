@@ -61,7 +61,7 @@ function fakeServices(batch: ReviewItem[], isEditorResult = false): ServiceBundl
     recorder: { start: async () => {}, stop: async () => 'rec://x', isRecording: () => false },
     srs: {
       getDueBatch: async () => batch,
-      submit: async () => ({ nextReviewLabel: 'Tomorrow', rung: 'recognition' as const }),
+      submit: async () => {},
       getDueSummary: async () => ({ newCount: 0, reviewCount: 0 }),
     },
     known: { has: () => false, all: () => new Set<string>(), refresh: async () => {} },
