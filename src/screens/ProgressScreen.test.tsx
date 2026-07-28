@@ -55,4 +55,10 @@ describe('ProgressScreen (honest coverage)', () => {
     const u = renderScreen({ total: 1000, knownRanks: ranks });
     expect(u.getByText('24')).toBeTruthy();
   });
+
+  it('renders the body in a ScrollView so all four bands are reachable (bug 9a108b0f)', () => {
+    const u = renderScreen(); // the file's existing helper; any fixture props
+    expect(u.getByTestId('prog-scroll')).toBeTruthy();
+    expect(u.getByText('601 – 1000')).toBeTruthy();
+  });
 });

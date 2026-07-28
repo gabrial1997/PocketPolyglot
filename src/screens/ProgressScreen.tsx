@@ -9,7 +9,7 @@
 // The bottom Today/Listen/Progress tab bar is app navigation chrome (mounted by the navigator), not
 // this screen — omitted here, matching the HomeScreen drop-in.
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Screen } from '../components';
 import { CardIcon } from '../components/cardChrome';
 import { useTheme } from '../theme/ThemeProvider';
@@ -43,7 +43,12 @@ export function ProgressScreen({
 
   return (
     <Screen>
-      <View style={styles.body}>
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyContent}
+        showsVerticalScrollIndicator={false}
+        testID="prog-scroll"
+      >
         <Text style={[styles.title, { color: T.ink, fontFamily: fonts.headline }]}>Progress</Text>
 
         {/* hero stat */}
@@ -106,17 +111,18 @@ export function ProgressScreen({
             );
           })}
         </View>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1, paddingTop: 46 },
+  body: { flex: 1 },
+  bodyContent: { paddingTop: 46, paddingBottom: 96 }, // bottom padding clears the tab bar
   title: { fontSize: 32, fontWeight: '500', letterSpacing: -0.3 },
   heroRow: { flexDirection: 'row', alignItems: 'baseline', columnGap: 6, marginTop: 22 },
   heroNum: { fontSize: 72, fontWeight: '500', lineHeight: 84, letterSpacing: -2 },
-  heroPct: { fontSize: 34, fontWeight: '500', lineHeight: 38 },
+  heroPct: { fontSize: 34, fontWeight: '500', lineHeight: 46 },
   heroLine: { fontSize: 16.5, marginTop: 12, lineHeight: 23, maxWidth: 300 },
   heroSub: { fontSize: 14, marginTop: 6 },
   gridCard: { marginTop: 20, borderRadius: 22, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 14, borderWidth: StyleSheet.hairlineWidth },
